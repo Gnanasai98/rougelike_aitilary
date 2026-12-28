@@ -14,6 +14,7 @@ using Towline.Vehicle;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace Towline.Tests
 {
@@ -23,11 +24,14 @@ namespace Towline.Tests
     /// </summary>
     public sealed class LevelPlayTests
     {
-        private const int EveryUpgrade = 31;
+        private const int MostTries = 14;
+        private const int EveryUpgradeSteps = 5;
+        private static readonly int UpgradeCount = System.Enum.GetValues(typeof(LevelUpgrade)).Length;
         private static readonly string[] SavedKeys =
-        {
-            "levels.reached", "levels.upgrades", "levels.grade.0", "levels.grade.1", "levels.grade.2"
-        };
+            new[]
+            {
+                "levels.reached", "levels.grade.0", "levels.grade.1", "levels.grade.2", "levels.wallet.0", "levels.wallet.1"
+            }.Concat(Enumerable.Range(0, UpgradeCount).Select(i => "levels.steps." + i)).ToArray();
 
         private readonly Dictionary<string, int> _saved = new Dictionary<string, int>();
         private IPlayerInputService _input;
@@ -84,7 +88,7 @@ namespace Towline.Tests
             _flow.Play(0);
             float standard = 0f;
             yield return MeasurePlanting(seconds => standard = seconds);
-            PlayerPrefs.SetInt("levels.upgrades", EveryUpgrade);
+            OwnUpgrades(EveryUpgradeSteps);
             yield return Load();
             _flow.Play(0);
             float upgraded = 0f;
@@ -136,20 +140,127 @@ namespace Towline.Tests
         }
 
         [UnityTest]
-        public IEnumerator EveryGateLeadsToThePlayer([Values(0, 1, 2)] int level)
+        public IEnumerator GroundEnemiesArriveOffScreenWithAWayToThePlayer([Values(0, 1, 2)] int level)
         {
             MakeUnbreakable();
             _flow.Play(level);
             yield return null;
             LevelAreaComponent area = Object.FindObjectOfType<LevelAreaComponent>();
-            foreach (LevelGateComponent gate in Object.FindObjectsOfType<LevelGateComponent>())
+            Vector2 limits = area.PlayerLimits;
+            foreach (Vector2 corner in new[] { Vector2.zero, Vector2.one, -Vector2.one, new Vector2(1f, -1f), Vector2.up })
             {
-                for (int number = 0; number < 3; number++)
+                Vector3 player = area.NearestForPlayer(new Vector3(corner.x * limits.x, 0f, corner.y * limits.y));
+                area.Routes.SetGoal(player);
+                foreach (LevelSide side in new[] { LevelSide.North, LevelSide.East, LevelSide.South, LevelSide.West })
                 {
-                    Vector3 entry = area.GroundEntry(gate.Side, number).position;
-                    Assert.Less(Vector3.Distance(entry, gate.transform.position), 9f, gate.name);
-                    Assert.IsTrue(area.Routes.CanReachGoal(entry), gate.name);
+                    // Nothing drives in from the sea.
+                    if (level == 2 && (side == LevelSide.East || side == LevelSide.West))
+                    {
+                        continue;
+                    }
+
+                    for (int number = 0; number < 4; number++)
+                    {
+                        Vector3 entry = area.GroundEntry(side, number, player).position;
+                        Assert.Greater((entry - player).WithoutHeight().magnitude, 40f, $"{player} {side} {number}");
+                        Assert.IsTrue(area.Routes.CanReachGoal(entry), $"{player} {side} {number}");
+                    }
                 }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerDrivesFarWithoutBeingStopped([Values(0, 1, 2)] int level)
+        {
+            MakeUnbreakable();
+            _flow.Play(level);
+            Hurry(3f);
+            Vector3[] places = level == 2
+                ? new[] { new Vector3(0f, 0f, 70f), new Vector3(40f, 0f, 60f), new Vector3(40f, 0f, -70f), new Vector3(0f, 0f, -60f) }
+                : new[] { new Vector3(45f, 0f, 20f), new Vector3(20f, 0f, 60f), new Vector3(-35f, 0f, 15f), new Vector3(-20f, 0f, -60f) };
+            foreach (Vector3 place in places)
+            {
+                yield return DriveTo(place, 30f);
+                Assert.Less((place - _vehicle.position).WithoutHeight().magnitude, 3f, $"stuck at {_vehicle.position}");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CoinsAreCollectedByDrivingOverThemAndKeptAfterALoss()
+        {
+            MakeUnbreakable();
+            _flow.Play(0);
+            yield return null;
+            LevelPickupsComponent pickups = Object.FindObjectOfType<LevelPickupsComponent>();
+            LevelWalletService wallet = ServiceLocator.Get<LevelWalletService>();
+            pickups.Clear();
+            pickups.Drop(Object.FindObjectOfType<LevelAreaComponent>(), new Vector3(0f, 10f, 24f), 9, 1);
+            yield return new WaitForSeconds(1.5f);
+            Assert.AreEqual(0, wallet.Amount(LevelCurrency.Coin));
+            yield return DriveTo(new Vector3(0f, 0f, 24f), 8f);
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(9, wallet.Amount(LevelCurrency.Coin));
+            // The first wave may have hidden another one on the way.
+            Assert.GreaterOrEqual(wallet.Amount(LevelCurrency.Diamond), 1);
+            _run.ReportUnitLost();
+            yield return Load();
+            Assert.AreEqual(9, ServiceLocator.Get<LevelWalletService>().Amount(LevelCurrency.Coin));
+        }
+
+        [UnityTest]
+        public IEnumerator MoneyNeverLandsWhereTheTruckCannotGo([Values(0, 1, 2)] int level)
+        {
+            MakeUnbreakable();
+            _flow.Play(level);
+            yield return null;
+            LevelAreaComponent area = Object.FindObjectOfType<LevelAreaComponent>();
+            LevelPickupsComponent pickups = Object.FindObjectOfType<LevelPickupsComponent>();
+            for (float east = -80f; east <= 80f; east += 16f)
+            {
+                pickups.Drop(area, new Vector3(east, 10f, east * 0.6f), 6, 1);
+            }
+
+            yield return new WaitForSeconds(1f);
+            foreach (LevelPickupComponent pickup in pickups.Lying)
+            {
+                Vector3 place = pickup.transform.position;
+                Assert.IsTrue(area.Routes.CanReachGoal(place), $"{place}");
+                Assert.Greater(place.y, 0.2f, $"in the water at {place}");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EveryUpgradeCardHasItsOwnPictureAndCanBeBought()
+        {
+            PlayerPrefs.SetInt("levels.wallet.0", 1000);
+            PlayerPrefs.SetInt("levels.wallet.1", 50);
+            yield return Load();
+            Directory.CreateDirectory("Logs/Demo");
+            yield return new WaitForSecondsRealtime(1f);
+            ScreenCapture.CaptureScreenshot("Logs/Demo/home.png");
+            yield return null;
+            _flow.OpenUpgrades();
+            LevelShopService shop = ServiceLocator.Get<LevelShopService>();
+            LevelUpgradeScreenComponent screen = Object.FindObjectOfType<LevelUpgradeScreenComponent>();
+            HashSet<Sprite> pictures = new HashSet<Sprite>();
+            foreach (LevelUpgradeGroup group in new[] { LevelUpgradeGroup.Armour, LevelUpgradeGroup.Gun, LevelUpgradeGroup.Speed })
+            {
+                screen.Choose(group);
+                LevelUpgradeCardComponent[] cards = screen.GetComponentsInChildren<LevelUpgradeCardComponent>();
+                Assert.AreEqual(3, cards.Length);
+                foreach (LevelUpgradeCardComponent card in cards)
+                {
+                    Sprite picture = card.transform.Find("Frame/Picture").GetComponent<Image>().sprite;
+                    Assert.IsNotNull(picture, card.name);
+                    Assert.IsTrue(pictures.Add(picture), "used twice: " + picture.name);
+                    int before = shop.StepsOwned;
+                    card.transform.Find("Buy").GetComponent<Button>().onClick.Invoke();
+                    Assert.AreEqual(before + 1, shop.StepsOwned);
+                }
+
+                yield return new WaitForSecondsRealtime(1f);
+                ScreenCapture.CaptureScreenshot($"Logs/Demo/upgrades-{group}.png");
+                yield return null;
             }
         }
 
@@ -159,12 +270,13 @@ namespace Towline.Tests
             MakeUnbreakable();
             _flow.Play(level);
             Hurry(3f);
+            Vector2 limits = Object.FindObjectOfType<LevelAreaComponent>().PlayerLimits;
             foreach (Vector2 way in new[] { Vector2.up, Vector2.right, Vector2.down, Vector2.left, new Vector2(-1f, 1f) })
             {
                 _input.SetTouchMove(way);
-                yield return new WaitForSeconds(9f);
-                Assert.Less(Mathf.Abs(_vehicle.position.x), 32f);
-                Assert.Less(Mathf.Abs(_vehicle.position.z), 39f);
+                yield return new WaitForSeconds(16f);
+                Assert.LessOrEqual(Mathf.Abs(_vehicle.position.x), limits.x);
+                Assert.LessOrEqual(Mathf.Abs(_vehicle.position.z), limits.y);
                 float ground = ServiceLocator.Get<IGroundService>().HeightAt(_vehicle.position);
                 Assert.AreEqual(ground, _vehicle.position.y, 0.8f);
                 Assert.Greater(_vehicle.position.y, -0.6f, "in the water");
@@ -194,6 +306,7 @@ namespace Towline.Tests
             MakeUnbreakable();
             _flow.Play(2);
             LevelEnemyFactoryComponent factory = Object.FindObjectOfType<LevelEnemyFactoryComponent>();
+            factory.Prepare(_run.Level, _run.WaveCount);
             factory.Create(LevelEnemyKind.Bomber, LevelSide.North, 0, Object.FindObjectOfType<LevelAreaComponent>());
             BomberComponent bomber = factory.Boss;
             HashSet<bool> tried = new HashSet<bool>();
@@ -224,38 +337,91 @@ namespace Towline.Tests
             Assert.AreEqual(1f, _unit.Health.Fraction);
         }
 
-        /// <summary>A simple player who plants, shoots the nearest enemy and drives on when it gets dangerous.</summary>
-        [UnityTest, Timeout(900000)]
-        public IEnumerator ASimplePlayerCanWinTheLevel([Values(0, 1, 2)] int level)
+        /// <summary>
+        /// A simple player fights, loses, spends what it earned and tries again, from a new game to the last level.
+        /// Every level has to take a few tries, and none may be a wall.
+        /// </summary>
+        [UnityTest, Timeout(3600000)]
+        public IEnumerator FightingLosingAndUpgradingLeadsThroughAllLevels()
         {
             Directory.CreateDirectory("Logs/Demo");
+            PlayerPrefs.DeleteKey("levels.reached");
+            yield return Load();
+            LevelShopService shop = ServiceLocator.Get<LevelShopService>();
+            List<int> tries = new List<int>();
+            for (int level = 0; level < _flow.Levels.Count; level++)
+            {
+                int count = 0;
+                while (!ServiceLocator.Get<LevelProgressService>().IsWon(level))
+                {
+                    count++;
+                    Assert.LessOrEqual(count, MostTries, $"level {level + 1} is a wall");
+                    int steps = shop.StepsOwned;
+                    yield return PlayOnce(level, count);
+                    LevelResult result = _flow.Result;
+                    File.AppendAllText("Logs/TowlineLevels.txt",
+                        $"level {level + 1} try {count}: won {result.Won}, waves {result.WavesCleared}/{result.WaveCount}, "
+                        + $"{result.SecondsPlayed:0} s, planted {result.SecondsDeployed:0} s, hit rate {result.HitRate:P0}, "
+                        + $"armour left {_unit.Health.Fraction:P0}, upgrades {steps}, coins {result.Coins}, "
+                        + $"diamonds {result.Diamonds}\n");
+                    SpendEverything(shop);
+                }
+
+                tries.Add(count);
+            }
+
+            File.AppendAllText("Logs/TowlineLevels.txt", $"tries: {string.Join(", ", tries)}\n");
+            Assert.That(tries[0], Is.InRange(2, 5));
+            Assert.That(tries[1], Is.InRange(2, 7));
+            Assert.That(tries[2], Is.InRange(3, 10));
+        }
+
+        private IEnumerator PlayOnce(int level, int attempt)
+        {
             _flow.Play(level);
-            Hurry(2f);
+            Hurry(4f);
             LevelAutopilot pilot = new LevelAutopilot(_vehicle, _gun, _input);
             int picture = 0;
-            float nextPicture = 9f;
+            float nextPicture = 12f;
+            int seen = Camera.main.cullingMask;
             while (_flow.State == LevelState.Playing && _run.SecondsPlayed < 600f)
             {
                 pilot.Tick(Time.deltaTime);
-                if (_run.SecondsPlayed > nextPicture)
+                // Drawing nothing between two pictures makes the whole campaign several times faster.
+                bool isPicture = _run.SecondsPlayed > nextPicture;
+                Camera.main.cullingMask = isPicture ? seen : 0;
+                if (isPicture)
                 {
-                    nextPicture += 9f;
-                    ScreenCapture.CaptureScreenshot($"Logs/Demo/level{level + 1}-{picture++:00}.png");
+                    nextPicture += 24f;
+                    ScreenCapture.CaptureScreenshot($"Logs/Demo/level{level + 1}-{attempt}-{picture++:00}.png");
                 }
 
                 yield return null;
             }
 
-            Time.timeScale = 1f;
-            yield return new WaitForSecondsRealtime(1.5f);
-            ScreenCapture.CaptureScreenshot($"Logs/Demo/level{level + 1}-result.png");
-            yield return new WaitForSecondsRealtime(0.5f);
-            LevelResult result = _flow.Result;
-            string summary = $"level {level + 1}: won {result.Won}, waves {result.WavesCleared}/{result.WaveCount}, "
-                + $"{result.SecondsPlayed:0} s, planted {result.SecondsDeployed:0} s, driving {result.SecondsMoving:0} s, "
-                + $"hit rate {result.HitRate:P0}, grade {result.Grade}, armour left {_unit.Health.Fraction:P0}";
-            File.AppendAllText("Logs/TowlineLevels.txt", summary + "\n");
-            Assert.IsTrue(result.Won, summary);
+            Camera.main.cullingMask = seen;
+            yield return new WaitForSecondsRealtime(0.6f);
+            ScreenCapture.CaptureScreenshot($"Logs/Demo/level{level + 1}-{attempt}-result.png");
+            yield return new WaitForSecondsRealtime(0.2f);
+        }
+
+        /// <summary>Buys the cheapest upgrade again and again, as an impatient player would.</summary>
+        private static void SpendEverything(LevelShopService shop)
+        {
+            LevelUpgradeConfig next;
+            do
+            {
+                next = shop.Upgrades.Where(shop.CanBuy).OrderBy(shop.PriceOf).FirstOrDefault();
+            }
+            while (next != null && shop.TryBuy(next));
+        }
+
+        private static void OwnUpgrades(int steps)
+        {
+            for (int i = 0; i < UpgradeCount; i++)
+            {
+                PlayerPrefs.SetInt("levels.steps." + i, steps);
+            }
         }
 
         private IEnumerator Load()

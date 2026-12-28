@@ -12,20 +12,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f938cdb1999ecb9488325cf59ff366b9, type: 3}
   m_Name: Level3
   m_EditorClassIdentifier: 
-  title: COMMITMENT
-  goal: The bastion hits harder, but has only one way out.
+  title: THE BOMBER
+  goal: Two bridges, and a bomber that only opens up to strike.
+  hasBoss: 1
   waves:
   - hint: Both ends of the bridge
     spawns:
     - kind: 1
-      count: 2
+      count: 3
       side: 1
       delay: 0
-      spacing: 6
+      spacing: 5
     - kind: 3
       count: 1
       side: 0
-      delay: 3
+      delay: 1
+      spacing: 0
+    - kind: 3
+      count: 1
+      side: 2
+      delay: 6
       spacing: 0
   - hint: Many planes now, tanks later
     spawns:
@@ -38,16 +44,16 @@ MonoBehaviour:
       count: 3
       side: 1
       delay: 3
-      spacing: 5
+      spacing: 4
     - kind: 3
       count: 1
       side: 2
-      delay: 18
+      delay: 12
       spacing: 0
     - kind: 3
       count: 1
       side: 0
-      delay: 22
+      delay: 15
       spacing: 0
   - hint: A heavy tank pushes along the bridge
     spawns:
@@ -59,8 +65,13 @@ MonoBehaviour:
     - kind: 5
       count: 1
       side: 0
-      delay: 2
+      delay: 1
       spacing: 0
+    - kind: 6
+      count: 2
+      side: 2
+      delay: 8
+      spacing: 4
   - hint: 'Bomber: plant only while its bay is open, then get out of the red rings'
     spawns:
     - kind: 7
@@ -69,20 +80,32 @@ MonoBehaviour:
       delay: 0
       spacing: 0
     - kind: 1
-      count: 2
+      count: 4
       side: 1
       delay: 8
       spacing: 9
     - kind: 3
-      count: 1
+      count: 2
       side: 2
       delay: 12
-      spacing: 0
-    - kind: 3
+      spacing: 14
+    - kind: 4
       count: 1
       side: 0
       delay: 26
       spacing: 0
-  rewards: 0300000004000000
+    - kind: 6
+      count: 1
+      side: 0
+      delay: 40
+      spacing: 0
+  enemyHealth: 2.2
+  enemyDamage: 2
+  lastWaveHealth: 3.1
+  lastWaveDamage: 3.2
+  recommendedSteps: 42
+  enemyCoins: 2.6
+  winCoins: 500
+  winDiamonds: 15
   secondsBeforeFirstWave: 3.5
   secondsBetweenWaves: 6

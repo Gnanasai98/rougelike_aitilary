@@ -25,5 +25,11 @@ namespace Towline.Levels
         public float fallSeconds = 1.2f;
         public float blastRadius = 4f;
         public float damage = 10f;
+
+        [Header("Second half of the fight")]
+        [Tooltip("Below this share of its health it bombs more often and with more bombs.")]
+        [Range(0f, 1f)] public float furiousBelow = 0.5f;
+        public int furiousBombs = 5;
+        public float furiousSecondsBetweenDrops = 10f;
     }
 }

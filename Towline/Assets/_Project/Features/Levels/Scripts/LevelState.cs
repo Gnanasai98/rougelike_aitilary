@@ -5,6 +5,7 @@ namespace Towline.Levels
         Home,
         Playing,
         Paused,
-        Result
+        Result,
+        Upgrades
     }
 }

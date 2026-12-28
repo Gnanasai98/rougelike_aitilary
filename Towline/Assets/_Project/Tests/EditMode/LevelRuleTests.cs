@@ -4,6 +4,7 @@ using Towline.Accuracy;
 using Towline.Combat;
 using Towline.Deployment;
 using Towline.Levels;
+using Towline.Vehicle;
 using UnityEngine;
 
 namespace Towline.Tests
@@ -14,6 +15,7 @@ namespace Towline.Tests
         private LevelRunService _run;
         private LevelStatsService _stats;
         private LevelProgressService _progress;
+        private LevelWalletService _wallet;
         private LevelFlowService _flow;
 
         [SetUp]
@@ -22,15 +24,9 @@ namespace Towline.Tests
             _saved.Clear();
             _run = new LevelRunService();
             _stats = new LevelStatsService();
-            _progress = new LevelProgressService(
-                key => _saved.TryGetValue(key, out int value) ? value : 0, (key, value) => _saved[key] = value);
-            _flow = new LevelFlowService(
-                new[]
-                {
-                    Level(LevelUpgrade.FasterDeploy),
-                    Level(LevelUpgrade.BetterIdleAccuracy, LevelUpgrade.StrongerCannon)
-                },
-                _run, _stats, _progress);
+            _progress = new LevelProgressService(Load, (key, value) => _saved[key] = value);
+            _wallet = new LevelWalletService(Load, (key, value) => _saved[key] = value);
+            _flow = new LevelFlowService(new[] { Level(), Level() }, _run, _stats, _progress, _wallet);
         }
 
         [Test]
@@ -67,15 +63,49 @@ namespace Towline.Tests
         }
 
         [Test]
-        public void LosingTheUnitEndsTheLevelWithoutAReward()
+        public void MoneyIsKeptAfterALossAndTheLevelStaysTheSame()
         {
             _flow.Play(0);
+            _wallet.Earn(LevelCurrency.Coin, 30);
+            _wallet.Earn(LevelCurrency.Diamond, 1);
             _run.ReportUnitLost();
             Assert.AreEqual(LevelState.Result, _flow.State);
             Assert.IsFalse(_flow.Result.Won);
             Assert.AreEqual(LevelGrade.None, _flow.Result.Grade);
-            Assert.AreEqual(0, _flow.Rewards.Count);
+            Assert.AreEqual(30, _flow.Result.Coins);
+            Assert.AreEqual(0, _flow.Result.BonusCoins);
+            Assert.AreEqual(1, _wallet.Amount(LevelCurrency.Diamond));
             Assert.IsFalse(_flow.HasNext);
+            Assert.AreEqual(0, _flow.Upcoming);
+            _flow.Replay();
+            Assert.AreEqual(30, _wallet.Amount(LevelCurrency.Coin));
+            Assert.AreEqual(0, _wallet.EarnedInLevel(LevelCurrency.Coin));
+        }
+
+        [Test]
+        public void FirstWinPaysTheFullBonusAndLaterWinsAQuarterOfTheCoins()
+        {
+            Win(0);
+            Assert.AreEqual(100, _flow.Result.BonusCoins);
+            Assert.AreEqual(3, _flow.Result.BonusDiamonds);
+            Win(0);
+            Assert.AreEqual(25, _flow.Result.BonusCoins);
+            Assert.AreEqual(0, _flow.Result.BonusDiamonds);
+            Assert.AreEqual(125, _wallet.Amount(LevelCurrency.Coin));
+        }
+
+        [Test]
+        public void UpgradesOpenBetweenLevelsOnlyAndLeadToTheNextLevelAfterAWin()
+        {
+            _flow.Play(0);
+            _flow.OpenUpgrades();
+            Assert.AreEqual(LevelState.Playing, _flow.State);
+            Win(0);
+            _flow.OpenUpgrades();
+            Assert.AreEqual(LevelState.Upgrades, _flow.State);
+            _flow.PlayUpcoming();
+            Assert.AreEqual(1, _flow.Level);
+            Assert.AreEqual(LevelState.Playing, _flow.State);
         }
 
         [Test]
@@ -86,38 +116,81 @@ namespace Towline.Tests
         }
 
         [Test]
-        public void ChoosingOneUpgradeLeavesTheOtherForTheNextWin()
+        public void EveryStepCostsMoreUntilTheUpgradeIsComplete()
         {
-            Win(0);
-            _flow.Choose(LevelUpgrade.FasterDeploy);
-            Win(1);
-            CollectionAssert.AreEqual(new[] { LevelUpgrade.BetterIdleAccuracy, LevelUpgrade.StrongerCannon }, _flow.Rewards);
-            _flow.Choose(LevelUpgrade.StrongerCannon);
-            Assert.AreEqual(0, _flow.Rewards.Count);
-            Assert.IsTrue(_progress.Has(LevelUpgrade.StrongerCannon));
-            Assert.IsFalse(_progress.Has(LevelUpgrade.BetterIdleAccuracy));
-            Win(1);
-            CollectionAssert.AreEqual(new[] { LevelUpgrade.BetterIdleAccuracy }, _flow.Rewards);
+            LevelUpgradeConfig plates = Upgrade(LevelUpgrade.SteelPlates, 20f, LevelCurrency.Coin, 40, 2);
+            LevelUpgradeConfig crew = Upgrade(LevelUpgrade.RepairCrew, 10f, LevelCurrency.Diamond, 3, 5);
+            LevelShopService shop = new LevelShopService(new[] { plates, crew }, _progress, _wallet);
+            Assert.IsFalse(shop.TryBuy(plates));
+            _wallet.Earn(LevelCurrency.Coin, 1000);
+            Assert.AreEqual(1, shop.CountAffordable());
+            Assert.IsFalse(shop.TryBuy(crew), "coins must not pay for a diamond upgrade");
+            Assert.AreEqual(40, shop.PriceOf(plates));
+            Assert.IsTrue(shop.TryBuy(plates));
+            Assert.AreEqual(60, shop.PriceOf(plates));
+            Assert.IsTrue(shop.TryBuy(plates));
+            Assert.IsFalse(shop.TryBuy(plates));
+            Assert.AreEqual(900, _wallet.Amount(LevelCurrency.Coin));
+            Assert.AreEqual(2, shop.StepsOwned);
         }
 
         [Test]
         public void UpgradesChangeCopiesAndNeverTheOriginalNumbers()
         {
-            DeploymentConfig deployment = ScriptableObject.CreateInstance<DeploymentConfig>();
-            deployment.deploySeconds = 1.35f;
-            AccuracyConfig accuracy = ScriptableObject.CreateInstance<AccuracyConfig>();
-            WeaponConfig cannon = ScriptableObject.CreateInstance<WeaponConfig>();
-            cannon.damage = 40f;
-            LevelUpgradeService upgrades = new LevelUpgradeService(_progress, deployment, accuracy, cannon);
-            Assert.AreEqual(1.35f, upgrades.Deployment.deploySeconds, 0.001f);
-            _progress.Earn(LevelUpgrade.FasterDeploy);
-            _progress.Earn(LevelUpgrade.StrongerCannon);
-            _progress.Earn(LevelUpgrade.OutriggerReinforcement);
-            Assert.AreEqual(1.35f / 1.15f, upgrades.Deployment.deploySeconds, 0.001f);
-            Assert.AreEqual(54f, upgrades.Cannon.damage, 0.001f);
-            Assert.Less(upgrades.Accuracy.deployedRampSeconds, accuracy.deployedRampSeconds);
-            Assert.AreEqual(1.35f, deployment.deploySeconds, 0.001f);
-            Assert.AreEqual(40f, cannon.damage, 0.001f);
+            LevelUnitConfigs originals = new LevelUnitConfigs(
+                ScriptableObject.CreateInstance<VehicleConfig>(), ScriptableObject.CreateInstance<AccuracyConfig>(),
+                ScriptableObject.CreateInstance<DeploymentConfig>(), ScriptableObject.CreateInstance<WeaponConfig>(),
+                ScriptableObject.CreateInstance<WeaponConfig>());
+            originals.Deployment.deploySeconds = 1.35f;
+            originals.Artillery.damage = 9f;
+            LevelUpgradeService upgrades = new LevelUpgradeService(new[]
+            {
+                Upgrade(LevelUpgrade.SteelPlates, 20f, LevelCurrency.Coin, 40, 8),
+                Upgrade(LevelUpgrade.ShellPower, 1.5f, LevelCurrency.Coin, 40, 8),
+                Upgrade(LevelUpgrade.QuickDeploy, -0.1f, LevelCurrency.Coin, 40, 8)
+            }, _progress, originals);
+            Assert.AreEqual(100f, upgrades.Armour, 0.001f);
+            Assert.AreEqual(1f, upgrades.PlantedDamageFactor, 0.001f);
+            _progress.AddStep(LevelUpgrade.SteelPlates);
+            _progress.AddStep(LevelUpgrade.ShellPower);
+            _progress.AddStep(LevelUpgrade.ShellPower);
+            _progress.AddStep(LevelUpgrade.QuickDeploy);
+            Assert.AreEqual(120f, upgrades.Armour, 0.001f);
+            Assert.AreEqual(12f, upgrades.Unit.Artillery.damage, 0.001f);
+            Assert.AreEqual(1.25f, upgrades.Unit.Deployment.deploySeconds, 0.001f);
+            Assert.AreEqual(9f, originals.Artillery.damage, 0.001f);
+            Assert.AreEqual(1.35f, originals.Deployment.deploySeconds, 0.001f);
+        }
+
+        [Test]
+        public void ArmourIsRepairedUpToItsMaximumAndTheShieldSoftensHits()
+        {
+            HealthService health = new HealthService(100f) { DamageFactor = 0.5f };
+            health.ApplyDamage(80f);
+            Assert.AreEqual(0.6f, health.Fraction, 0.001f);
+            health.Repair(10f);
+            Assert.AreEqual(0.7f, health.Fraction, 0.001f);
+            health.Repair(500f);
+            Assert.AreEqual(1f, health.Fraction, 0.001f);
+            health.ApplyDamage(1000f);
+            health.Repair(10f);
+            Assert.IsFalse(health.IsAlive);
+        }
+
+        [Test]
+        public void FuriousBomberComesBackSooner()
+        {
+            BomberConfig config = ScriptableObject.CreateInstance<BomberConfig>();
+            BomberMovementService bomber = new BomberMovementService(new Vector3(0f, 15f, 72f), 180f, config) { IsFurious = true };
+            List<float> drops = new List<float>();
+            float now = 0f;
+            bomber.Dropped += () => drops.Add(now);
+            for (; now < 40f; now += 0.02f)
+            {
+                bomber.Tick(0.02f, Vector3.zero);
+            }
+
+            Assert.AreEqual(config.furiousSecondsBetweenDrops, drops[2] - drops[1], 0.05f);
         }
 
         [Test]
@@ -175,7 +248,7 @@ namespace Towline.Tests
             Assert.That(open / 60f, Is.InRange(0.35f, 0.6f));
         }
 
-        private static LevelConfig Level(params LevelUpgrade[] rewards)
+        private static LevelConfig Level()
         {
             LevelWaveConfig wave = new LevelWaveConfig
             {
@@ -183,10 +256,29 @@ namespace Towline.Tests
             };
             LevelConfig level = ScriptableObject.CreateInstance<LevelConfig>();
             level.waves = new[] { wave, wave };
-            level.rewards = rewards;
+            level.winCoins = 100;
+            level.winDiamonds = 3;
             level.secondsBeforeFirstWave = 1f;
             level.secondsBetweenWaves = 1f;
             return level;
+        }
+
+        private static LevelUpgradeConfig Upgrade(
+            LevelUpgrade upgrade, float perStep, LevelCurrency currency, int price, int steps)
+        {
+            LevelUpgradeConfig config = ScriptableObject.CreateInstance<LevelUpgradeConfig>();
+            config.upgrade = upgrade;
+            config.perStep = perStep;
+            config.currency = currency;
+            config.firstPrice = price;
+            config.priceGrowth = 1.5f;
+            config.maximumSteps = steps;
+            return config;
+        }
+
+        private int Load(string key)
+        {
+            return _saved.TryGetValue(key, out int value) ? value : 0;
         }
 
         private void Win(int level)

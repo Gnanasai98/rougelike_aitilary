@@ -18,11 +18,21 @@ namespace Towline.Combat
 
         public float Fraction => _current / _maximum;
         public bool IsAlive => _current > 0f;
+        /// <summary>Share of every hit that comes through.</summary>
+        public float DamageFactor { get; set; } = 1f;
 
         public void Restore(float maximum)
         {
             _maximum = maximum;
             _current = maximum;
+        }
+
+        public void Repair(float amount)
+        {
+            if (IsAlive)
+            {
+                _current = Math.Min(_maximum, _current + amount);
+            }
         }
 
         public void ApplyDamage(float amount)
@@ -32,7 +42,7 @@ namespace Towline.Combat
                 return;
             }
 
-            _current = Math.Max(0f, _current - amount);
+            _current = Math.Max(0f, _current - amount * DamageFactor);
             Damaged?.Invoke();
             if (!IsAlive)
             {

@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   title: PLANT AND LEARN
   goal: Stop to plant the gun. Move before the tanks hit you.
+  hasBoss: 0
   waves:
   - hint: 'Slow planes: stop, plant, shoot them down'
     spawns:
@@ -21,41 +22,87 @@ MonoBehaviour:
       count: 3
       side: 0
       delay: 0
-      spacing: 5
+      spacing: 4
   - hint: 'A tank from the left: do not stand still for long'
     spawns:
     - kind: 1
       count: 2
       side: 1
       delay: 0
-      spacing: 6
-    - kind: 3
-      count: 1
-      side: 3
-      delay: 3
-      spacing: 0
-  - hint: Tanks from both sides
-    spawns:
-    - kind: 1
-      count: 1
-      side: 0
-      delay: 0
-      spacing: 0
-    - kind: 1
-      count: 1
-      side: 2
-      delay: 4
-      spacing: 0
+      spacing: 5
     - kind: 3
       count: 1
       side: 3
       delay: 2
       spacing: 0
+  - hint: Tanks from both sides
+    spawns:
+    - kind: 1
+      count: 3
+      side: 0
+      delay: 0
+      spacing: 4
     - kind: 3
+      count: 1
+      side: 3
+      delay: 1
+      spacing: 0
+    - kind: 3
+      count: 1
+      side: 1
+      delay: 5
+      spacing: 0
+  - hint: 'A fast scout car: keep moving'
+    spawns:
+    - kind: 0
+      count: 2
+      side: 3
+      delay: 0
+      spacing: 3
+    - kind: 1
+      count: 3
+      side: 2
+      delay: 2
+      spacing: 4
+    - kind: 3
+      count: 2
+      side: 0
+      delay: 0
+      spacing: 4
+    - kind: 6
       count: 1
       side: 1
       delay: 8
       spacing: 0
-  rewards: 00000000
+  - hint: They come from every side
+    spawns:
+    - kind: 1
+      count: 4
+      side: 0
+      delay: 0
+      spacing: 4
+    - kind: 2
+      count: 1
+      side: 1
+      delay: 6
+      spacing: 0
+    - kind: 3
+      count: 2
+      side: 3
+      delay: 0
+      spacing: 5
+    - kind: 3
+      count: 2
+      side: 1
+      delay: 3
+      spacing: 5
+  enemyHealth: 1
+  enemyDamage: 1
+  lastWaveHealth: 1.4
+  lastWaveDamage: 1.9
+  recommendedSteps: 8
+  enemyCoins: 1.3
+  winCoins: 120
+  winDiamonds: 4
   secondsBeforeFirstWave: 3.5
   secondsBetweenWaves: 6

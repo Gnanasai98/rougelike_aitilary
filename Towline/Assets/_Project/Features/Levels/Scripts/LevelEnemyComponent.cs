@@ -25,6 +25,8 @@ namespace Towline.Levels
         private Action<float> _onHit;
         private HealthComponent _playerUnit;
         private BoxCollider _hull;
+        private WeaponConfig _weapon;
+        private float _startHealth;
         private float _healthLeft;
         private float _untilRam;
 
@@ -32,10 +34,15 @@ namespace Towline.Levels
         public float SecondsInView { get; private set; }
         public bool IsDangerous => _gun.enabled;
 
+        /// <param name="health">Its armour in this level.</param>
+        /// <param name="gun">Its gun, as strong as this level wants it.</param>
         /// <param name="onHit">Called with the damage of each hit.</param>
-        public void Begin(LevelEnemyConfig config, Transform player, Action onDestroyed, Action<float> onHit)
+        public void Begin(LevelEnemyConfig config, float health, WeaponConfig gun, Transform player,
+            Action onDestroyed, Action<float> onHit)
         {
             _config = config;
+            _weapon = gun;
+            _startHealth = health;
             _player = player;
             _onHit = onHit;
             _playerUnit = player.GetComponentInParent<HealthComponent>();
@@ -44,8 +51,8 @@ namespace Towline.Levels
             _gun = GetComponent<EnemyGunComponent>();
             _gun.enabled = false;
             _health = GetComponent<HealthComponent>().Health;
-            _health.Restore(config.health);
-            _healthLeft = config.health;
+            _health.Restore(health);
+            _healthLeft = health;
             _health.Damaged += OnDamaged;
             GetComponent<TargetDummyComponent>().Begin(config.movement, player, onDestroyed);
         }
@@ -65,7 +72,7 @@ namespace Towline.Levels
             SecondsInView += Time.deltaTime;
             if (SecondsInView >= _config.warningSeconds)
             {
-                _gun.Begin(_config.movement, _config.gun, _player);
+                _gun.Begin(_config.movement, _weapon, _player);
                 _gun.enabled = true;
             }
         }
@@ -95,7 +102,7 @@ namespace Towline.Levels
 
         private void OnDamaged()
         {
-            float left = _health.Fraction * _config.health;
+            float left = _health.Fraction * _startHealth;
             _onHit(_healthLeft - left);
             _healthLeft = left;
         }

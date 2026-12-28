@@ -16,6 +16,7 @@ namespace Towline.Levels
 
         private readonly BomberConfig _config;
         private float _heading;
+        private float _interval;
         private bool _isLocked;
         private Vector3 _target;
 
@@ -25,6 +26,7 @@ namespace Towline.Levels
             _heading = heading;
             _config = config;
             SecondsToDrop = LineUpSeconds;
+            _interval = config.secondsBetweenDrops;
         }
 
         /// <summary>Raised with the place that will be hit and the direction of flight.</summary>
@@ -34,8 +36,10 @@ namespace Towline.Levels
         public Vector3 Position { get; private set; }
         public Vector3 Velocity { get; private set; }
         public float SecondsToDrop { get; private set; }
+        /// <summary>Set for the second half of the fight, when the runs follow each other faster.</summary>
+        public bool IsFurious { get; set; }
         public bool IsBayOpen => SecondsToDrop <= _config.openSecondsBefore
-            || (HasDropped && SecondsToDrop > _config.secondsBetweenDrops - _config.openSecondsAfter);
+            || (HasDropped && SecondsToDrop > _interval - _config.openSecondsAfter);
 
         private bool HasDropped { get; set; }
 
@@ -58,11 +62,12 @@ namespace Towline.Levels
             {
                 _isLocked = false;
                 HasDropped = true;
-                SecondsToDrop += _config.secondsBetweenDrops;
+                _interval = IsFurious ? _config.furiousSecondsBetweenDrops : _config.secondsBetweenDrops;
+                SecondsToDrop += _interval;
                 Dropped?.Invoke();
             }
 
-            bool flyingOn = HasDropped && SecondsToDrop > _config.secondsBetweenDrops - StraightOnSeconds;
+            bool flyingOn = HasDropped && SecondsToDrop > _interval - StraightOnSeconds;
             if (!flyingOn)
             {
                 float wanted = Mathf.Atan2(toTarget.x, toTarget.z) * Mathf.Rad2Deg;

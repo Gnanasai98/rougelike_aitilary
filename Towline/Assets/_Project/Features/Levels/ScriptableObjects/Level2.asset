@@ -14,80 +14,105 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   title: FLANKS
   goal: The ridge hides one side. Watch both.
+  hasBoss: 0
   waves:
-  - hint: Four planes, one after another
+  - hint: Planes, one after another
     spawns:
     - kind: 0
-      count: 1
+      count: 2
       side: 0
       delay: 0
-      spacing: 0
+      spacing: 4
     - kind: 1
-      count: 1
+      count: 3
       side: 3
-      delay: 5
-      spacing: 0
-    - kind: 1
-      count: 1
-      side: 0
-      delay: 10
-      spacing: 0
-    - kind: 1
-      count: 1
-      side: 1
-      delay: 15
-      spacing: 0
+      delay: 4
+      spacing: 4
   - hint: Two tanks behind the ridge
     spawns:
     - kind: 1
-      count: 2
+      count: 3
       side: 3
       delay: 0
       spacing: 5
     - kind: 3
       count: 2
       side: 1
-      delay: 2
+      delay: 1
       spacing: 4
-  - hint: Both flanks at once, and a fast scout car on the road
+  - hint: Both flanks at once, and fast scout cars on the road
     spawns:
     - kind: 1
       count: 3
       side: 0
       delay: 0
-      spacing: 6
+      spacing: 5
     - kind: 3
       count: 1
       side: 3
-      delay: 3
+      delay: 1
       spacing: 0
     - kind: 3
       count: 1
       side: 1
-      delay: 6
+      delay: 4
       spacing: 0
     - kind: 6
-      count: 1
+      count: 2
       side: 2
-      delay: 14
-      spacing: 0
-  - hint: These tanks stop and shoot from afar
+      delay: 8
+      spacing: 4
+  - hint: 'These tanks stop and shoot from afar: drive at them'
     spawns:
     - kind: 2
-      count: 1
+      count: 2
       side: 0
       delay: 0
-      spacing: 0
+      spacing: 6
     - kind: 4
       count: 1
       side: 3
-      delay: 3
+      delay: 1
       spacing: 0
     - kind: 4
-      count: 1
+      count: 2
       side: 1
-      delay: 9
+      delay: 4
+      spacing: 5
+  - hint: Everything they have left
+    spawns:
+    - kind: 1
+      count: 4
+      side: 3
+      delay: 0
+      spacing: 4
+    - kind: 2
+      count: 1
+      side: 2
+      delay: 6
       spacing: 0
-  rewards: 0100000002000000
+    - kind: 3
+      count: 2
+      side: 0
+      delay: 0
+      spacing: 5
+    - kind: 4
+      count: 2
+      side: 1
+      delay: 4
+      spacing: 5
+    - kind: 6
+      count: 2
+      side: 2
+      delay: 10
+      spacing: 4
+  enemyHealth: 1.4
+  enemyDamage: 1.4
+  lastWaveHealth: 2.1
+  lastWaveDamage: 2.7
+  recommendedSteps: 24
+  enemyCoins: 1.7
+  winCoins: 220
+  winDiamonds: 6
   secondsBeforeFirstWave: 3.5
   secondsBetweenWaves: 6

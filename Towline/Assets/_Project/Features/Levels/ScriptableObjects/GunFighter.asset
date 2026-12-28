@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5977f1b4b8fdd9741aaaa3ad307f5d3a, type: 3}
   m_Name: GunFighter
   m_EditorClassIdentifier: 
-  damage: 1.2
+  damage: 0.8
   shotsPerSecond: 8
   projectileSpeed: 42
   range: 52

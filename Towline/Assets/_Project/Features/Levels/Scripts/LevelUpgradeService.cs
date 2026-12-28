@@ -1,75 +1,93 @@
+using System.Collections.Generic;
+using System.Linq;
 using Towline.Accuracy;
 using Towline.Combat;
 using Towline.Deployment;
+using Towline.Vehicle;
 using UnityEngine;
 
 namespace Towline.Levels
 {
-    /// <summary>Works out the unit's numbers from the originals and the upgrades the player owns.</summary>
+    /// <summary>
+    /// Works out the unit's numbers from the originals and the steps the player bought. The originals are shared with
+    /// the sandbox and never change.
+    /// </summary>
     public sealed class LevelUpgradeService
     {
-        private const float FasterDeploy = 1.15f;
-        private const float IdleAccuracyGain = 0.12f;
-        private const float CannonGain = 1.35f;
-        private const float FasterRamp = 2f;
+        private const float StartArmour = 100f;
 
+        private readonly Dictionary<LevelUpgrade, LevelUpgradeConfig> _upgrades;
         private readonly LevelProgressService _progress;
-        private readonly DeploymentConfig _deployment;
-        private readonly AccuracyConfig _accuracy;
-        private readonly WeaponConfig _cannon;
+        private readonly LevelUnitConfigs _originals;
 
         public LevelUpgradeService(
-            LevelProgressService progress, DeploymentConfig deployment, AccuracyConfig accuracy, WeaponConfig cannon)
+            LevelUpgradeConfig[] upgrades, LevelProgressService progress, LevelUnitConfigs originals)
         {
+            _upgrades = upgrades.ToDictionary(item => item.upgrade);
             _progress = progress;
-            _deployment = deployment;
-            _accuracy = accuracy;
-            _cannon = cannon;
-            Deployment = UnityEngine.Object.Instantiate(deployment);
-            Accuracy = UnityEngine.Object.Instantiate(accuracy);
-            Cannon = UnityEngine.Object.Instantiate(cannon);
+            _originals = originals;
+            Unit = originals.Copy();
             progress.Changed += Apply;
             Apply();
         }
 
-        /// <summary>Copies in use by the unit. They change in place when an upgrade is earned.</summary>
-        public DeploymentConfig Deployment { get; }
-        public AccuracyConfig Accuracy { get; }
-        public WeaponConfig Cannon { get; }
+        /// <summary>Copies in use by the unit. They change in place when a step is bought.</summary>
+        public LevelUnitConfigs Unit { get; }
+        public float Armour => ValueNow(LevelUpgrade.SteelPlates);
+        /// <summary>Share of the damage that still comes through while the gun is planted.</summary>
+        public float PlantedDamageFactor => 1f - ValueNow(LevelUpgrade.SandbagShield);
+        /// <summary>Armour won back after every wave.</summary>
+        public float RepairPerWave => ValueNow(LevelUpgrade.RepairCrew);
+        public float ArtilleryDamage => ValueNow(LevelUpgrade.ShellPower);
 
-        public static string NameOf(LevelUpgrade upgrade)
+        /// <summary>The number an upgrade changes, once it has the given steps.</summary>
+        public float ValueOf(LevelUpgrade upgrade, int steps)
         {
-            switch (upgrade)
-            {
-                case LevelUpgrade.FasterDeploy: return "FASTER DEPLOY I";
-                case LevelUpgrade.BetterIdleAccuracy: return "STEADY AIM";
-                case LevelUpgrade.StrongerCannon: return "STRONGER CANNON";
-                case LevelUpgrade.DesertPaint: return "DESERT PAINT";
-                default: return "OUTRIGGER REINFORCEMENT";
-            }
+            float perStep = _upgrades.TryGetValue(upgrade, out LevelUpgradeConfig config) ? config.perStep : 0f;
+            return Original(upgrade) + perStep * steps;
         }
 
-        public static string EffectOf(LevelUpgrade upgrade)
+        private float ValueNow(LevelUpgrade upgrade)
+        {
+            return ValueOf(upgrade, _progress.StepsOf(upgrade));
+        }
+
+        private float Original(LevelUpgrade upgrade)
         {
             switch (upgrade)
             {
-                case LevelUpgrade.FasterDeploy: return "The gun plants 15% faster";
-                case LevelUpgrade.BetterIdleAccuracy: return "Better aim when stopped but not planted";
-                case LevelUpgrade.StrongerCannon: return "The truck's cannon hits 35% harder";
-                case LevelUpgrade.DesertPaint: return "New look for your truck and gun";
-                default: return "Full accuracy sooner after planting";
+                case LevelUpgrade.SteelPlates: return StartArmour;
+                case LevelUpgrade.ShellPower: return _originals.Artillery.damage;
+                case LevelUpgrade.FireRate: return _originals.Artillery.shotsPerSecond;
+                case LevelUpgrade.TruckCannon: return _originals.Cannon.damage;
+                case LevelUpgrade.Engine: return _originals.Vehicle.maxSpeed;
+                case LevelUpgrade.QuickDeploy: return _originals.Deployment.deploySeconds;
+                case LevelUpgrade.SteadyAim: return _originals.Accuracy.movingAccuracy;
+                default: return 0f;
             }
         }
 
         private void Apply()
         {
-            Deployment.deploySeconds =
-                _deployment.deploySeconds / (_progress.Has(LevelUpgrade.FasterDeploy) ? FasterDeploy : 1f);
-            Accuracy.idleAccuracy = Mathf.Min(1f,
-                _accuracy.idleAccuracy + (_progress.Has(LevelUpgrade.BetterIdleAccuracy) ? IdleAccuracyGain : 0f));
-            Accuracy.deployedRampSeconds =
-                _accuracy.deployedRampSeconds / (_progress.Has(LevelUpgrade.OutriggerReinforcement) ? FasterRamp : 1f);
-            Cannon.damage = _cannon.damage * (_progress.Has(LevelUpgrade.StrongerCannon) ? CannonGain : 1f);
+            Unit.Artillery.damage = ArtilleryDamage;
+            Unit.Artillery.shotsPerSecond = ValueNow(LevelUpgrade.FireRate);
+            Unit.Cannon.damage = ValueNow(LevelUpgrade.TruckCannon);
+
+            float speed = ValueNow(LevelUpgrade.Engine);
+            float faster = speed / _originals.Vehicle.maxSpeed;
+            Unit.Vehicle.maxSpeed = speed;
+            Unit.Vehicle.acceleration = _originals.Vehicle.acceleration * faster;
+            Unit.Vehicle.braking = _originals.Vehicle.braking * faster;
+            Unit.Vehicle.turnDegreesPerSecond = _originals.Vehicle.turnDegreesPerSecond * faster;
+
+            float deploy = ValueNow(LevelUpgrade.QuickDeploy);
+            Unit.Deployment.deploySeconds = deploy;
+            Unit.Deployment.undeploySeconds =
+                _originals.Deployment.undeploySeconds * deploy / _originals.Deployment.deploySeconds;
+
+            float aim = ValueNow(LevelUpgrade.SteadyAim);
+            Unit.Accuracy.movingAccuracy = aim;
+            Unit.Accuracy.idleAccuracy = Mathf.Max(aim, _originals.Accuracy.idleAccuracy);
         }
     }
 }

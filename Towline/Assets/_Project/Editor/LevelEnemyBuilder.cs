@@ -27,24 +27,24 @@ namespace Towline.EditorTools
             return new Object[]
             {
                 Enemy(LevelEnemyKind.SlowPlane, Copy(PlaneSource, "SlowPlane", 1.1f, new Color(1f, 0.95f, 0.72f)),
-                    160f, 1.5f, true, SlowPlane, Gun("SlowPlane", 1f, 7f, 38f, 0.8f)),
+                    100f, 1.5f, true, 5, 0, SlowPlane, Gun("SlowPlane", 0.7f, 7f, 38f, 0.8f)),
                 Enemy(LevelEnemyKind.Fighter, Copy(PlaneSource, "Fighter", 1f, Color.white),
-                    200f, 1f, true, Fighter, Gun("Fighter", 1.2f, 8f, 42f, 0.8f)),
+                    130f, 1f, true, 7, 0, Fighter, Gun("Fighter", 0.8f, 8f, 42f, 0.8f)),
                 Enemy(LevelEnemyKind.Strafer, Copy(PlaneSource, "Strafer", 1.2f, new Color(1f, 0.62f, 0.55f)),
-                    260f, 1f, true, Strafer, Gun("Strafer", 1.2f, 11f, 48f, 0.9f)),
+                    170f, 1f, true, 12, 0, Strafer, Gun("Strafer", 0.8f, 11f, 48f, 0.9f)),
                 Enemy(LevelEnemyKind.Tank, Copy(TankSource, "Tank", 1f, Color.white),
-                    700f, 4f, false, Tank, Gun("Tank", 3.5f, 0.4f, 30f, 1.4f)),
+                    360f, 4f, false, 10, 0, Tank, Gun("Tank", 2.5f, 0.4f, 30f, 1.4f)),
                 Enemy(LevelEnemyKind.GunTank, Copy(TankSource, "GunTank", 1.05f, new Color(0.95f, 0.85f, 0.6f)),
-                    500f, 4f, false, GunTank, Gun("GunTank", 4f, 0.35f, 36f, 1.7f)),
+                    320f, 4f, false, 14, 0, GunTank, Gun("GunTank", 3f, 0.35f, 36f, 1.7f)),
                 Enemy(LevelEnemyKind.HeavyTank, Copy(TankSource, "HeavyTank", 1.3f, new Color(0.62f, 0.6f, 0.68f)),
-                    1600f, 4f, false, HeavyTank, Gun("HeavyTank", 5f, 0.45f, 30f, 1.8f)),
-                Enemy(LevelEnemyKind.ScoutCar, ScoutCar(), 300f, 4f, false, Scout, Gun("ScoutCar", 2f, 1.6f, 36f, 0.9f)),
-                Enemy(LevelEnemyKind.Bomber, Bomber(), 950f, 0f, true, Fighter, Gun("Fighter", 1.2f, 8f, 42f, 0.8f))
+                    1100f, 4f, false, 40, 2, HeavyTank, Gun("HeavyTank", 4f, 0.45f, 30f, 1.8f)),
+                Enemy(LevelEnemyKind.ScoutCar, ScoutCar(), 180f, 4f, false, 10, 0, Scout, Gun("ScoutCar", 1.3f, 1.6f, 36f, 0.9f)),
+                Enemy(LevelEnemyKind.Bomber, Bomber(), 950f, 0f, true, 200, 5, Fighter, Gun("Fighter", 0.8f, 8f, 42f, 0.8f))
             };
         }
 
         private static LevelEnemyConfig Enemy(
-            LevelEnemyKind kind, GameObject prefab, float health, float warningSeconds, bool airborne,
+            LevelEnemyKind kind, GameObject prefab, float health, float warningSeconds, bool airborne, int coins, int diamonds,
             System.Action<SandboxConfig> move, WeaponConfig gun)
         {
             LevelEnemyConfig enemy = BuilderAssets.Config<LevelEnemyConfig>(Feature, "Enemy" + kind, config =>
@@ -53,6 +53,8 @@ namespace Towline.EditorTools
                 config.health = health;
                 config.warningSeconds = warningSeconds;
                 config.airborne = airborne;
+                config.coins = coins;
+                config.diamonds = diamonds;
             });
             BuilderAssets.Wire(enemy, "prefab", prefab, "gun", gun,
                 "movement", BuilderAssets.Config(Feature, "Movement" + kind, move));
@@ -235,6 +237,25 @@ namespace Towline.EditorTools
             BuilderAssets.Wire(bomber.AddComponent<BomberComponent>(), "health", health, "hull", hull, "weakSpot", bay,
                 "propellers", propellers, "doors", doors, "openGlow", glow, "bombPrefab", Bomb());
             return Save(bomber);
+        }
+
+        /// <summary>Money on the ground, with a soft light under it so it is found from afar.</summary>
+        public static LevelPickupComponent Pickup(string name)
+        {
+            GameObject pickup = new GameObject("Level" + name);
+            GameObject model = BuilderAssets.Model(name, pickup.transform, Vector3.zero);
+            GameObject glow = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            glow.name = "Glow";
+            Object.DestroyImmediate(glow.GetComponent<Collider>());
+            glow.transform.SetParent(pickup.transform, false);
+            glow.transform.localPosition = Vector3.down * 0.9f;
+            glow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            glow.transform.localScale = Vector3.one * (name == "Diamond" ? 6f : 3f);
+            Renderer light = glow.GetComponent<Renderer>();
+            light.sharedMaterial = BuilderAssets.Effect("Fx_Glow" + name, 1f, 0.6f);
+            light.shadowCastingMode = ShadowCastingMode.Off;
+            BuilderAssets.Wire(pickup.AddComponent<LevelPickupComponent>(), "model", model.transform);
+            return Save(pickup).GetComponent<LevelPickupComponent>();
         }
 
         private static Transform Part(GameObject model, string name)

@@ -16,12 +16,16 @@ namespace Towline.Levels
     {
         private const float WreckSeconds = 1.3f;
         private const float WreckTimeScale = 0.35f;
-        private const float Armour = 100f;
+        private const int CoinPiles = 6;
+        private const int CoinsPerPile = 8;
+        private const float ClosestTreasure = 18f;
+        private const float FurthestTreasure = 34f;
 
         [Tooltip("In the order of the levels.")]
         [SerializeField] private LevelAreaComponent[] areas;
         [SerializeField] private LookoutComponent[] lookouts;
         [SerializeField] private LevelEnemyFactoryComponent enemies;
+        [SerializeField] private LevelPickupsComponent pickups;
         [SerializeField] private VehicleComponent vehicle;
         [SerializeField] private TowingComponent trailer;
         [SerializeField] private HealthComponent unit;
@@ -35,7 +39,7 @@ namespace Towline.Levels
         private IGameSettingsService _settings;
         private IAccuracyService _accuracy;
         private LevelAreaComponent _area;
-        private float _artilleryDamage;
+        private LevelUpgradeService _upgrades;
 
         /// <summary>Whether the unit stands on a raised position.</summary>
         public bool IsOnLookout { get; private set; }
@@ -48,9 +52,13 @@ namespace Towline.Levels
             _input = ServiceLocator.Get<IPlayerInputService>();
             _settings = ServiceLocator.Get<IGameSettingsService>();
             _accuracy = ServiceLocator.Get<IAccuracyService>();
-            _artilleryDamage = antiAirGun.Weapon.Config.damage;
+            _upgrades = ServiceLocator.Get<LevelUpgradeService>();
 
-            enemies.Bind(_run.ReportKill, OnEnemyHit);
+            LevelWalletService wallet = ServiceLocator.Get<LevelWalletService>();
+            pickups.Collected += wallet.Earn;
+            enemies.Bind(OnEnemyDestroyed, OnEnemyHit);
+            _run.WaveStarted += OnWaveStarted;
+            _run.WaveCleared += OnWaveCleared;
             antiAirGun.Fired += (_, _) => _stats.ReportShot();
             _run.EnemyArrived += (kind, side, number) => enemies.Create(kind, side, number, _area);
             _flow.LevelStarting += OnLevelStarting;
@@ -59,7 +67,7 @@ namespace Towline.Levels
             unit.Health.Damaged += () => followCamera.Shake(0.18f);
             unit.Health.Died += () => StartCoroutine(Wreck());
             ApplySettings();
-            Open(0);
+            Open(_flow.Level);
             OnStateChanged(_flow.State);
         }
 
@@ -82,7 +90,8 @@ namespace Towline.Levels
                 }
             }
 
-            antiAirGun.Weapon.Config.damage = _artilleryDamage * factor;
+            antiAirGun.Weapon.Config.damage = _upgrades.ArtilleryDamage * factor;
+            unit.Health.DamageFactor = _accuracy.Stance == CombatStance.Deployed ? _upgrades.PlantedDamageFactor : 1f;
             if (_flow.State == LevelState.Playing && unit.Health.IsAlive)
             {
                 _stats.Tick(Time.deltaTime, _accuracy.Stance);
@@ -103,11 +112,23 @@ namespace Towline.Levels
             }
         }
 
+        private void OnWaveStarted(int wave)
+        {
+            enemies.Prepare(_run.Level, wave);
+            HideDiamond();
+        }
+
         private void OnLevelStarting(int level)
         {
             StopAllCoroutines();
             Open(level);
-            unit.Health.Restore(Armour);
+            unit.Health.Restore(_upgrades.Armour);
+            for (int i = 0; i < CoinPiles; i++)
+            {
+                Vector2 limits = _area.PlayerLimits;
+                Vector3 place = new Vector3(Random.Range(-limits.x, limits.x), 0f, Random.Range(-limits.y, limits.y));
+                pickups.Drop(_area, place, CoinsPerPile, 0);
+            }
         }
 
         private void Open(int level)
@@ -135,7 +156,7 @@ namespace Towline.Levels
         {
             Time.timeScale = state == LevelState.Paused ? 0f : 1f;
             _input.Enabled = state == LevelState.Playing;
-            followCamera.IsShowcase = state == LevelState.Home || state == LevelState.Result;
+            followCamera.IsShowcase = state != LevelState.Playing && state != LevelState.Paused;
             if (state == LevelState.Home)
             {
                 Open(_flow.Level);
@@ -149,7 +170,30 @@ namespace Towline.Levels
         private void Clear()
         {
             enemies.DestroyAll();
+            pickups.Clear();
             ServiceLocator.Get<IProjectilePool>().ClearAll();
+        }
+
+        private void OnEnemyDestroyed(LevelEnemyConfig enemy, Vector3 position)
+        {
+            pickups.Drop(_area, position, Mathf.RoundToInt(enemy.coins * _run.Level.enemyCoins), enemy.diamonds);
+            _run.ReportKill();
+        }
+
+        private void OnWaveCleared(int wave)
+        {
+            unit.Health.Repair(_upgrades.RepairPerWave);
+            if (wave == _run.WaveCount)
+            {
+                pickups.PullAll();
+            }
+        }
+
+        /// <summary>One diamond appears a short drive away with every wave, as a reason to leave a good position.</summary>
+        private void HideDiamond()
+        {
+            Vector2 way = Random.insideUnitCircle.normalized * Random.Range(ClosestTreasure, FurthestTreasure);
+            pickups.Drop(_area, vehicle.transform.position + new Vector3(way.x, 0f, way.y), 0, 1);
         }
 
         /// <summary>The cannon's shells take far more at once, which tells the two weapons apart.</summary>

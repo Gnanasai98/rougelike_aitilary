@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5977f1b4b8fdd9741aaaa3ad307f5d3a, type: 3}
   m_Name: GunHeavyTank
   m_EditorClassIdentifier: 
-  damage: 5
+  damage: 4
   shotsPerSecond: 0.45
   projectileSpeed: 30
   range: 52
