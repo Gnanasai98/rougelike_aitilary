@@ -92,9 +92,14 @@ namespace Towline.EditorTools
             BuilderAssets.Wire(enemies, "enemies", LevelEnemyBuilder.Build(), "player", vehicle.transform,
                 "bomber", BuilderAssets.Config<BomberConfig>("Levels", "BomberConfig"));
 
+            LevelPickupsComponent pickups = new GameObject("Pickups").AddComponent<LevelPickupsComponent>();
+            pickups.transform.SetParent(systems.transform, false);
+            BuilderAssets.Wire(pickups, "coin", LevelEnemyBuilder.Pickup("Coin"), "diamond", LevelEnemyBuilder.Pickup("Diamond"),
+                "player", vehicle.transform);
+
             LevelControllerComponent controller = systems.AddComponent<LevelControllerComponent>();
             BuilderAssets.Wire(controller, "areas", areas.Cast<Object>().ToArray(), "lookouts", lookouts, "enemies", enemies,
-                "vehicle", vehicle, "trailer", trailer, "unit", armour, "antiAirGun", antiAir, "followCamera", followCamera);
+                "pickups", pickups, "vehicle", vehicle, "trailer", trailer, "unit", armour, "antiAirGun", antiAir, "followCamera", followCamera);
             Bootstrap(systems, vehicle.gameObject, trailer.gameObject);
             Paint(unit);
             LevelScreensBuilder.Build(Root(scene, "HUD").transform, armour, controller, enemies);
@@ -104,6 +109,7 @@ namespace Towline.EditorTools
         {
             BuilderAssets.Wire(systems.AddComponent<LevelBootstrapComponent>(),
                 "levels", LevelContent.Build(),
+                "upgrades", LevelUpgradeContent.Build(),
                 "vehicleConfig", BuilderAssets.Config<VehicleConfig>("Vehicle", "VehicleConfig"),
                 "towingConfig", BuilderAssets.Config<TowingConfig>("Towing", "TowingConfig"),
                 "accuracyConfig", BuilderAssets.Config<AccuracyConfig>("Levels", "LevelAccuracyConfig", config =>

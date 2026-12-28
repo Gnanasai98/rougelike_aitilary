@@ -2,12 +2,12 @@ using System;
 
 namespace Towline.Levels
 {
-    /// <summary>What the player has reached and earned, remembered on the device between sessions.</summary>
+    /// <summary>What the player has reached and bought, remembered on the device between sessions.</summary>
     public sealed class LevelProgressService
     {
         private const string ReachedKey = "levels.reached";
         private const string GradeKey = "levels.grade.";
-        private const string UpgradesKey = "levels.upgrades";
+        private const string StepsKey = "levels.steps.";
 
         private readonly Func<string, int> _load;
         private readonly Action<string, int> _save;
@@ -20,9 +20,12 @@ namespace Towline.Levels
 
         public event Action Changed;
 
+        /// <summary>The highest level that may be played, counted from 0. One past the last once all are won.</summary>
+        public int Reached => _load(ReachedKey);
+
         public bool IsOpen(int level)
         {
-            return level <= _load(ReachedKey);
+            return level <= Reached;
         }
 
         public LevelGrade GradeOf(int level)
@@ -30,15 +33,26 @@ namespace Towline.Levels
             return (LevelGrade)_load(GradeKey + level);
         }
 
-        public bool Has(LevelUpgrade upgrade)
+        public bool IsWon(int level)
         {
-            return (_load(UpgradesKey) & Bit(upgrade)) != 0;
+            return GradeOf(level) != LevelGrade.None;
+        }
+
+        public int StepsOf(LevelUpgrade upgrade)
+        {
+            return _load(StepsKey + (int)upgrade);
+        }
+
+        public void AddStep(LevelUpgrade upgrade)
+        {
+            _save(StepsKey + (int)upgrade, StepsOf(upgrade) + 1);
+            Changed?.Invoke();
         }
 
         /// <summary>Opens the next level. Returns true when the grade beats every earlier one.</summary>
         public bool ReportWin(int level, LevelGrade grade)
         {
-            _save(ReachedKey, Math.Max(_load(ReachedKey), level + 1));
+            _save(ReachedKey, Math.Max(Reached, level + 1));
             bool isBest = grade > GradeOf(level);
             if (isBest)
             {
@@ -47,17 +61,6 @@ namespace Towline.Levels
 
             Changed?.Invoke();
             return isBest;
-        }
-
-        public void Earn(LevelUpgrade upgrade)
-        {
-            _save(UpgradesKey, _load(UpgradesKey) | Bit(upgrade));
-            Changed?.Invoke();
-        }
-
-        private static int Bit(LevelUpgrade upgrade)
-        {
-            return 1 << (int)upgrade;
         }
     }
 }

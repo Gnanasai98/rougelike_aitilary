@@ -14,8 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   kind: 2
   prefab: {fileID: 6222824790711352261, guid: afee4607eb5657d4e965085a76ff018d, type: 3}
-  health: 260
+  health: 170
   movement: {fileID: 11400000, guid: b019f0382c816304a8400721fc7e2e96, type: 2}
   gun: {fileID: 11400000, guid: 666025edcb5ad4b4788c3c5d79d3eae6, type: 2}
   warningSeconds: 1
   airborne: 1
+  coins: 12
+  diamonds: 0

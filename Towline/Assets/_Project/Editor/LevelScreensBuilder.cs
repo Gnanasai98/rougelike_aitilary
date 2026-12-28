@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Towline.Combat;
 using Towline.Core;
 using Towline.Flow;
@@ -12,7 +11,7 @@ namespace Towline.EditorTools
 {
     /// <summary>
     /// Turns the copied sandbox HUD into the one for the levels: the controls stay, and the timed round's readouts and
-    /// screens make way for waves, the boss bar, the level cards and the graded result.
+    /// screens make way for waves, the boss bar, money, the level cards, the graded result and the upgrades.
     /// </summary>
     internal static class LevelScreensBuilder
     {
@@ -25,6 +24,7 @@ namespace Towline.EditorTools
             Home(Screen(hud, "Home", null, LevelState.Home), settings);
             Pause((RectTransform)hud.Find("Paused"), settings);
             Result(Screen(hud, "Result", "Shade", LevelState.Result));
+            LevelUpgradesBuilder.Build(Screen(hud, "Upgrades", "Shade", LevelState.Upgrades));
             settings.transform.SetAsLastSibling();
         }
 
@@ -65,6 +65,8 @@ namespace Towline.EditorTools
             UiKit.Label(badge, "Label", UiKit.Middle, new Vector2(0f, 3f), new Vector2(230f, 40f), 17, TextAnchor.MiddleCenter,
                 "BASTION: +25% DAMAGE", true);
 
+            LevelUpgradesBuilder.Wallet(round, UiKit.TopRight, new Vector2(-104f, -22f));
+
             RectTransform boss = UiKit.Rect(round, "Boss", UiKit.Top, new Vector2(0f, -92f), new Vector2(560f, 58f));
             Text bossText = UiKit.Edged(UiKit.Label(boss, "Text", UiKit.Top, Vector2.zero, new Vector2(560f, 26f), 20,
                 TextAnchor.MiddleCenter), 1.5f);
@@ -91,13 +93,15 @@ namespace Towline.EditorTools
         private static void Home(RectTransform screen, SettingsScreenComponent settings)
         {
             UiKit.Paint(UiKit.Stretch(screen, "Edges"), BuilderAssets.UiSprite("Vignette"), Palette.WithAlpha(Palette.Ink, 0.75f));
-            RectTransform logo = UiKit.Rect(screen, "Logo", UiKit.Top, new Vector2(0f, -20f), new Vector2(520f, 142f));
+            RectTransform logo = UiKit.Rect(screen, "Logo", UiKit.Top, new Vector2(0f, -20f), new Vector2(480f, 131f));
             UiKit.Paint(logo, BuilderAssets.UiSprite("Logo"), Color.white);
             for (int i = 0; i < 3; i++)
             {
                 Card(screen, i);
             }
 
+            LevelUpgradesBuilder.Wallet(screen, UiKit.TopLeft, new Vector2(22f, -26f));
+            LevelUpgradesBuilder.OpenButton(screen, UiKit.Bottom, new Vector2(0f, 18f), new Vector2(400f, 88f), 34);
             Button gear = UiKit.Button(screen, "Settings", UiKit.TopRight, new Vector2(-22f, -22f), new Vector2(76f, 76f), "", 0);
             UiKit.Icon(gear.transform, "Icon_Gear", UiKit.Middle, new Vector2(0f, 3f), 44f, Palette.Ink);
             BuilderAssets.Wire(screen.gameObject.AddComponent<LevelHomeComponent>(), "settingsButton", gear, "settings", settings);
@@ -105,28 +109,36 @@ namespace Towline.EditorTools
 
         private static void Card(RectTransform screen, int level)
         {
-            Vector2 size = new Vector2(372f, 430f);
-            RectTransform card = UiKit.Panel(screen, "Level" + (level + 1), UiKit.Middle, new Vector2((level - 1) * 392f, -72f), size, "Card");
+            Vector2 size = new Vector2(372f, 402f);
+            RectTransform card = UiKit.Panel(screen, "Level" + (level + 1), UiKit.Middle, new Vector2((level - 1) * 392f, -36f), size, "Card");
             RectTransform content = UiKit.Stretch(card, "Content");
             CanvasGroup group = content.gameObject.AddComponent<CanvasGroup>();
-            UiKit.Label(content, "Number", UiKit.TopLeft, new Vector2(30f, -28f), new Vector2(200f, 28f), 20, TextAnchor.MiddleLeft,
+            UiKit.Label(content, "Number", UiKit.TopLeft, new Vector2(30f, -26f), new Vector2(200f, 28f), 20, TextAnchor.MiddleLeft,
                 "LEVEL " + (level + 1), true).color = Palette.Danger;
-            Text title = UiKit.Label(content, "Title", UiKit.TopLeft, new Vector2(30f, -56f), new Vector2(312f, 40f), 28, TextAnchor.MiddleLeft, "", true);
-            Text goal = Wrapped(UiKit.Label(content, "Goal", UiKit.TopLeft, new Vector2(30f, -106f), new Vector2(312f, 76f), 19, TextAnchor.UpperLeft, "", true));
-            Text grade = UiKit.Edged(UiKit.Label(content, "Grade", UiKit.TopRight, new Vector2(-28f, -22f), new Vector2(60f, 60f), 50,
+            Text title = UiKit.Label(content, "Title", UiKit.TopLeft, new Vector2(30f, -52f), new Vector2(312f, 40f), 28, TextAnchor.MiddleLeft, "", true);
+            Text goal = Wrapped(UiKit.Label(content, "Goal", UiKit.TopLeft, new Vector2(30f, -98f), new Vector2(312f, 74f), 19, TextAnchor.UpperLeft, "", true));
+            Text grade = UiKit.Edged(UiKit.Label(content, "Grade", UiKit.TopRight, new Vector2(-28f, -20f), new Vector2(60f, 60f), 50,
                 TextAnchor.MiddleRight), 2.5f);
             grade.color = Palette.Accent;
-            UiKit.Label(content, "RewardCaption", UiKit.TopLeft, new Vector2(30f, -198f), new Vector2(312f, 24f), 16, TextAnchor.MiddleLeft,
-                "UPGRADES", true).color = Palette.WithAlpha(Palette.Ink, 0.6f);
-            Text reward = Wrapped(UiKit.Label(content, "Rewards", UiKit.TopLeft, new Vector2(30f, -226f), new Vector2(312f, 60f), 18, TextAnchor.UpperLeft, "", true));
-            Button play = UiKit.Button(content, "Play", UiKit.Bottom, new Vector2(0f, 30f), new Vector2(300f, 88f), "PLAY", 36, "Button_Gold");
-            RectTransform locked = UiKit.Panel(card, "Locked", UiKit.Bottom, new Vector2(0f, 34f), new Vector2(300f, 72f));
+            RectTransform boss = UiKit.Panel(content, "Boss", UiKit.TopRight, new Vector2(-24f, -20f), new Vector2(104f, 40f), "Button_Red");
+            UiKit.Label(boss, "Label", UiKit.Middle, new Vector2(0f, 3f), new Vector2(100f, 30f), 18, TextAnchor.MiddleCenter, "BOSS");
+
+            RectTransform bonus = UiKit.Rect(content, "Bonus", UiKit.TopLeft, new Vector2(30f, -182f), new Vector2(312f, 36f));
+            UiKit.Label(bonus, "Caption", UiKit.Left, Vector2.zero, new Vector2(110f, 30f), 17, TextAnchor.MiddleLeft, "FIRST WIN", true);
+            UiKit.Icon(bonus, "Icon_Coin", UiKit.Left, new Vector2(116f, 0f), 34f, Color.white);
+            Text coins = UiKit.Label(bonus, "Coins", UiKit.Left, new Vector2(156f, 0f), new Vector2(70f, 30f), 21, TextAnchor.MiddleLeft, "", true);
+            UiKit.Icon(bonus, "Icon_Diamond", UiKit.Left, new Vector2(218f, 0f), 34f, Color.white);
+            Text diamonds = UiKit.Label(bonus, "Diamonds", UiKit.Left, new Vector2(258f, 0f), new Vector2(50f, 30f), 21, TextAnchor.MiddleLeft, "", true);
+            Text upgrades = UiKit.Label(content, "Upgrades", UiKit.TopLeft, new Vector2(30f, -226f), new Vector2(312f, 28f), 17, TextAnchor.MiddleLeft, "", true);
+            Button play = UiKit.Button(content, "Play", UiKit.Bottom, new Vector2(0f, 26f), new Vector2(300f, 88f), "PLAY", 36, "Button_Gold");
+            RectTransform locked = UiKit.Panel(card, "Locked", UiKit.Bottom, new Vector2(0f, 32f), new Vector2(300f, 72f));
             UiKit.Label(locked, "Label", UiKit.Middle, new Vector2(0f, 1f), new Vector2(290f, 40f), 18, TextAnchor.MiddleCenter,
                 "FINISH LEVEL " + level + " FIRST");
 
             LevelCardComponent component = card.gameObject.AddComponent<LevelCardComponent>();
-            BuilderAssets.Wire(component, "playButton", play, "titleText", title, "goalText", goal, "rewardText", reward,
-                "gradeText", grade, "content", group, "lockSign", locked.gameObject);
+            BuilderAssets.Wire(component, "playButton", play, "titleText", title, "goalText", goal, "upgradesText", upgrades,
+                "gradeText", grade, "bonus", bonus.gameObject, "bonusCoinsText", coins, "bonusDiamondsText", diamonds,
+                "bossSign", boss.gameObject, "content", group, "lockSign", locked.gameObject);
             SerializedObject serialized = new SerializedObject(component);
             serialized.FindProperty("level").intValue = level;
             serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -167,32 +179,23 @@ namespace Towline.EditorTools
             Text plantedText = UiKit.Label(card, "Planted", UiKit.TopLeft, new Vector2(256f, -180f), new Vector2(270f, 26f), 17, TextAnchor.MiddleLeft, "", true);
             Text movingText = UiKit.Label(card, "Moving", UiKit.TopLeft, new Vector2(550f, -180f), new Vector2(270f, 26f), 17, TextAnchor.MiddleRight, "", true);
 
-            RectTransform rewards = UiKit.Rect(card, "Rewards", UiKit.Bottom, new Vector2(0f, 132f), new Vector2(800f, 150f));
-            Text rewardTitle = UiKit.Label(rewards, "Title", UiKit.Top, Vector2.zero, new Vector2(700f, 30f), 20, TextAnchor.MiddleCenter, "", true);
-            List<Object> choices = new List<Object>();
-            List<Object> names = new List<Object>();
-            List<Object> effects = new List<Object>();
-            HorizontalLayoutGroup row = UiKit.Rect(rewards, "Choices", UiKit.Bottom, Vector2.zero, new Vector2(800f, 112f))
-                .gameObject.AddComponent<HorizontalLayoutGroup>();
-            row.childAlignment = TextAnchor.MiddleCenter;
-            row.spacing = 16f;
-            row.childControlWidth = row.childControlHeight = row.childForceExpandWidth = row.childForceExpandHeight = false;
-            for (int i = 0; i < 2; i++)
-            {
-                Button choice = UiKit.Button(row.transform, "Choice" + i, UiKit.Middle, Vector2.zero, new Vector2(388f, 108f), "", 0, "Button_Green");
-                names.Add(UiKit.Label(choice.transform, "Name", UiKit.Top, new Vector2(0f, -18f), new Vector2(370f, 32f), 22, TextAnchor.MiddleCenter, "", true));
-                effects.Add(UiKit.Label(choice.transform, "Effect", UiKit.Bottom, new Vector2(0f, 24f), new Vector2(370f, 28f), 16, TextAnchor.MiddleCenter, "", true));
-                choices.Add(choice);
-            }
+            RectTransform earned = UiKit.Panel(card, "Earned", UiKit.Bottom, new Vector2(0f, 134f), new Vector2(792f, 150f));
+            UiKit.Label(earned, "Caption", UiKit.Top, new Vector2(0f, -14f), new Vector2(300f, 26f), 18, TextAnchor.MiddleCenter, "EARNED")
+                .color = Palette.Accent;
+            UiKit.Icon(earned, "Icon_Coin", UiKit.Middle, new Vector2(-170f, 0f), 62f, Color.white);
+            Text coins = UiKit.Label(earned, "Coins", UiKit.Middle, new Vector2(-65f, 0f), new Vector2(130f, 50f), 40, TextAnchor.MiddleLeft);
+            UiKit.Icon(earned, "Icon_Diamond", UiKit.Middle, new Vector2(90f, 0f), 62f, Color.white);
+            Text diamonds = UiKit.Label(earned, "Diamonds", UiKit.Middle, new Vector2(195f, 0f), new Vector2(130f, 50f), 40, TextAnchor.MiddleLeft);
+            Text advice = UiKit.Label(earned, "Advice", UiKit.Bottom, new Vector2(0f, 14f), new Vector2(760f, 26f), 18, TextAnchor.MiddleCenter);
 
-            Button home = UiKit.Button(card, "Home", UiKit.Bottom, new Vector2(-284f, 30f), new Vector2(220f, 82f), "LEVELS", 26);
-            Button again = UiKit.Button(card, "Again", UiKit.Bottom, new Vector2(-30f, 30f), new Vector2(260f, 82f), "PLAY AGAIN", 26);
-            Button next = UiKit.Button(card, "Next", UiKit.Bottom, new Vector2(256f, 30f), new Vector2(280f, 82f), "NEXT LEVEL", 28, "Button_Gold");
+            Button home = UiKit.Button(card, "Home", UiKit.Bottom, new Vector2(-298f, 30f), new Vector2(196f, 88f), "LEVELS", 26);
+            LevelUpgradesBuilder.OpenButton(card, UiKit.Bottom, new Vector2(-34f, 30f), new Vector2(316f, 88f), 30);
+            Button again = UiKit.Button(card, "Again", UiKit.Bottom, new Vector2(266f, 30f), new Vector2(260f, 88f), "TRY AGAIN", 28, "Button_Gold");
+            Button next = UiKit.Button(card, "Next", UiKit.Bottom, new Vector2(266f, 30f), new Vector2(260f, 88f), "NEXT LEVEL", 28, "Button_Gold");
             BuilderAssets.Wire(screen.gameObject.AddComponent<LevelResultComponent>(),
                 "titleText", title, "subtitleText", subtitle, "gradeText", grade, "killsText", kills, "accuracyText", accuracy,
                 "timeText", time, "newBest", best.gameObject, "plantedFill", planted.rectTransform, "plantedText", plantedText,
-                "movingText", movingText, "rewardPanel", rewards.gameObject, "rewardTitle", rewardTitle,
-                "rewardButtons", choices.ToArray(), "rewardNames", names.ToArray(), "rewardEffects", effects.ToArray(),
+                "movingText", movingText, "coinsText", coins, "diamondsText", diamonds, "adviceText", advice,
                 "homeButton", home, "againButton", again, "nextButton", next);
         }
 

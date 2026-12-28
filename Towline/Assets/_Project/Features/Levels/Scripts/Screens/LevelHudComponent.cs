@@ -27,6 +27,7 @@ namespace Towline.Levels
         [SerializeField] private Text bossText;
 
         private LevelRunService _run;
+        private LevelUpgradeService _upgrades;
         private float _shownArmour = 1f;
         private float _bannerLeft;
         private float _hurt;
@@ -35,6 +36,7 @@ namespace Towline.Levels
         {
             LevelFlowService flow = ServiceLocator.Get<LevelFlowService>();
             _run = ServiceLocator.Get<LevelRunService>();
+            _upgrades = ServiceLocator.Get<LevelUpgradeService>();
             _run.WaveStarted += OnWaveStarted;
             flow.LevelStarting += level => OnLevelStarting(level, flow.Levels[level]);
             unit.Health.Damaged += () => _hurt = 1f;
@@ -65,7 +67,7 @@ namespace Towline.Levels
             _shownArmour = Mathf.MoveTowards(_shownArmour, armour, Time.deltaTime * 1.5f);
             armourFill.rectTransform.anchorMax = new Vector2(_shownArmour, 1f);
             armourFill.color = armour > 0.5f ? Palette.Good : armour > 0.25f ? Palette.Accent : Palette.Danger;
-            armourText.text = Mathf.CeilToInt(armour * 100f).ToString();
+            armourText.text = Mathf.CeilToInt(armour * _upgrades.Armour).ToString();
             _hurt = Mathf.MoveTowards(_hurt, armour < 0.25f ? 0.35f : 0f, Time.deltaTime * 2.2f);
             damageVignette.color = Palette.WithAlpha(Palette.Danger, _hurt * 0.3f);
         }
@@ -81,10 +83,10 @@ namespace Towline.Levels
             }
 
             bossFill.rectTransform.anchorMax = new Vector2(boss.HealthLeft, 1f);
-            bossFill.color = boss.IsBayOpen ? Palette.Accent : Palette.EnemyGrey;
+            bossFill.color = boss.IsBayOpen ? Palette.Accent : boss.IsFurious ? Palette.Danger : Palette.EnemyGrey;
             bossText.text = boss.IsBayOpen
                 ? "BOMB BAY OPEN: PLANT AND FIRE"
-                : $"BOMBER ARMOURED: MOVE. NEXT RUN IN {Mathf.CeilToInt(boss.SecondsToDrop)}";
+                : $"{(boss.IsFurious ? "BOMBER FURIOUS" : "BOMBER ARMOURED")}: MOVE. NEXT RUN IN {Mathf.CeilToInt(boss.SecondsToDrop)}";
             bossText.color = boss.IsBayOpen ? Palette.Accent : Palette.Paper;
         }
 

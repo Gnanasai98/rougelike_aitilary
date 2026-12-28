@@ -7,8 +7,8 @@ using UnityEngine;
 namespace Towline.Tests
 {
     /// <summary>
-    /// Plays a level about as well as a beginner: plants, turns the gun to the nearest enemy, and drives round to
-    /// another spot when a tank has come close or a bomb is due.
+    /// Plays a level about as well as a beginner: plants, turns the gun roughly to the nearest enemy, drives round to
+    /// another spot when a tank has come close or a bomb is due, and picks up money when no tank is near.
     /// </summary>
     internal sealed class LevelAutopilot
     {
@@ -16,11 +16,16 @@ namespace Towline.Tests
         private const float StandSeconds = 6f;
         private const float DriveSeconds = 2.4f;
         private const float BombMargin = 5f;
+        private const float SafeDistance = 34f;
+        private const float GreedyDistance = 40f;
+        /// <summary>A thumb on a stick is never exactly on the target.</summary>
+        private const float AimErrorDegrees = 4f;
 
         private readonly Transform _vehicle;
         private readonly WeaponComponent _gun;
         private readonly IPlayerInputService _input;
         private readonly ITargetRegistryService _targets;
+        private readonly LevelPickupsComponent _pickups;
         private float _standing;
         private float _driving;
         private Vector3 _way;
@@ -31,6 +36,7 @@ namespace Towline.Tests
             _gun = gun;
             _input = input;
             _targets = ServiceLocator.Get<ITargetRegistryService>();
+            _pickups = Object.FindObjectOfType<LevelPickupsComponent>();
         }
 
         /// <summary>The stick position that drives in a direction of the world.</summary>
@@ -58,6 +64,11 @@ namespace Towline.Tests
                 Drive(away + home + Vector3.Cross(away, Vector3.up) * 0.8f, DriveSeconds);
             }
 
+            else if (_driving <= 0f && NearestMoney() is LevelPickupComponent money)
+            {
+                Drive(money.transform.position - _vehicle.position, 0.4f);
+            }
+
             _input.SetTouchMove(_driving > 0f ? Stick(_way) : Vector2.zero);
         }
 
@@ -67,6 +78,15 @@ namespace Towline.Tests
             Vector3 line = bombs[bombs.Length - 1].transform.position - bombs[0].transform.position;
             Vector3 across = Vector3.Cross(line.WithoutHeight().normalized, Vector3.up);
             return Vector3.Dot(across, _vehicle.position) <= 0f ? across : -across;
+        }
+
+        /// <summary>Only when nothing dangerous is close, or the drive would cost more than it brings.</summary>
+        private LevelPickupComponent NearestMoney()
+        {
+            bool threatened = _targets.Targets.Any(item =>
+                item.IsAlive && (item.Kind == TargetKind.Air || Distance(item.Position) < SafeDistance));
+            return threatened ? null : _pickups.Lying.Where(item => Distance(item.transform.position) < GreedyDistance)
+                .OrderBy(item => Distance(item.transform.position)).FirstOrDefault();
         }
 
         private void Drive(Vector3 way, float seconds)
@@ -96,7 +116,8 @@ namespace Towline.Tests
             float flight = Distance(target.Position) / _gun.Weapon.Config.projectileSpeed;
             Vector3 way = camera.WorldToScreenPoint(target.Position + target.Velocity * flight)
                 - camera.WorldToScreenPoint(_gun.Origin);
-            _input.SetTouchAim(((Vector2)way).normalized, true);
+            float error = (Mathf.PerlinNoise(Time.time * 1.3f, 7f) - 0.5f) * 2f * AimErrorDegrees;
+            _input.SetTouchAim(Quaternion.Euler(0f, 0f, error) * ((Vector2)way).normalized, true);
         }
 
         private float Distance(Vector3 position)

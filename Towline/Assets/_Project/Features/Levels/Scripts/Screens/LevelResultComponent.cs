@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace Towline.Levels
 {
-    /// <summary>Grade, kills, planted against driving time, and the reward to pick.</summary>
+    /// <summary>Grade, kills, planted against driving time, and the money earned, with the way to the upgrades.</summary>
     public sealed class LevelResultComponent : MonoBehaviour
     {
         [SerializeField] private Text titleText;
@@ -18,29 +18,24 @@ namespace Towline.Levels
         [SerializeField] private RectTransform plantedFill;
         [SerializeField] private Text plantedText;
         [SerializeField] private Text movingText;
-        [SerializeField] private GameObject rewardPanel;
-        [SerializeField] private Text rewardTitle;
-        [SerializeField] private Button[] rewardButtons;
-        [SerializeField] private Text[] rewardNames;
-        [SerializeField] private Text[] rewardEffects;
+        [SerializeField] private Text coinsText;
+        [SerializeField] private Text diamondsText;
+        [SerializeField] private Text adviceText;
         [SerializeField] private Button homeButton;
         [SerializeField] private Button againButton;
         [SerializeField] private Button nextButton;
 
         private LevelFlowService _flow;
+        private LevelShopService _shop;
 
         private void Start()
         {
             _flow = ServiceLocator.Get<LevelFlowService>();
+            _shop = ServiceLocator.Get<LevelShopService>();
             _flow.StateChanged += OnStateChanged;
             homeButton.onClick.AddListener(_flow.GoHome);
             againButton.onClick.AddListener(_flow.Replay);
-            nextButton.onClick.AddListener(_flow.PlayNext);
-            for (int i = 0; i < rewardButtons.Length; i++)
-            {
-                int choice = i;
-                rewardButtons[i].onClick.AddListener(() => Choose(choice));
-            }
+            nextButton.onClick.AddListener(_flow.PlayUpcoming);
         }
 
         private void OnStateChanged(LevelState state)
@@ -65,37 +60,25 @@ namespace Towline.Levels
             plantedFill.anchorMax = new Vector2(Mathf.Clamp(result.SecondsDeployed / both, 0.04f, 1f), 1f);
             plantedText.text = "PLANTED " + Clock(result.SecondsDeployed);
             movingText.text = "DRIVING " + Clock(result.SecondsMoving);
-            ShowRewards();
+            coinsText.text = "+" + result.Coins;
+            diamondsText.text = "+" + result.Diamonds;
+            adviceText.text = Advice(result);
+            nextButton.gameObject.SetActive(result.Won && _flow.HasNext);
+            againButton.gameObject.SetActive(!nextButton.gameObject.activeSelf);
         }
 
-        private void ShowRewards()
+        private string Advice(LevelResult result)
         {
-            int count = _flow.Rewards.Count;
-            rewardPanel.SetActive(count > 0);
-            rewardTitle.text = count > 1 ? "PICK ONE UPGRADE" : "TAP TO TAKE YOUR UPGRADE";
-            for (int i = 0; i < rewardButtons.Length; i++)
+            if (result.BonusCoins > 0)
             {
-                rewardButtons[i].gameObject.SetActive(i < count);
-                if (i < count)
-                {
-                    rewardNames[i].text = LevelUpgradeService.NameOf(_flow.Rewards[i]);
-                    rewardEffects[i].text = LevelUpgradeService.EffectOf(_flow.Rewards[i]);
-                }
+                return result.BonusDiamonds > 0
+                    ? $"With {result.BonusCoins} coins and {result.BonusDiamonds} diamonds for the first win"
+                    : $"With {result.BonusCoins} coins for the win";
             }
 
-            // The upgrade comes first, so nobody drives past it.
-            nextButton.gameObject.SetActive(_flow.Result.Won && _flow.HasNext);
-            nextButton.interactable = count == 0;
-            homeButton.interactable = count == 0;
-            againButton.interactable = count == 0;
-        }
-
-        private void Choose(int choice)
-        {
-            LevelUpgrade upgrade = _flow.Rewards[choice];
-            _flow.Choose(upgrade);
-            ShowRewards();
-            subtitleText.text = LevelUpgradeService.NameOf(upgrade) + " IS YOURS";
+            return _shop.CountAffordable() > 0
+                ? "You keep all of it. Upgrade your unit and try again!"
+                : "You keep all of it. A little more buys the next upgrade.";
         }
 
         private static string Clock(float seconds)

@@ -24,3 +24,6 @@ MonoBehaviour:
   fallSeconds: 1.2
   blastRadius: 4
   damage: 10
+  furiousBelow: 0.5
+  furiousBombs: 5
+  furiousSecondsBetweenDrops: 10

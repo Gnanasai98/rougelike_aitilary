@@ -8,7 +8,7 @@ namespace Towline.Levels
     /// </summary>
     public sealed class LevelRunService
     {
-        private const float LastBreath = 1.5f;
+        private const float LastBreath = 2.2f;
 
         private readonly List<Arrival> _arrivals = new List<Arrival>();
         private LevelConfig _level;
@@ -18,6 +18,8 @@ namespace Towline.Levels
 
         /// <summary>Raised with the number of the wave, starting at 1.</summary>
         public event Action<int> WaveStarted;
+        /// <summary>Raised with the number of the wave once its last enemy is destroyed.</summary>
+        public event Action<int> WaveCleared;
         /// <summary>Raised for every enemy that arrives, with its number within its group.</summary>
         public event Action<LevelEnemyKind, LevelSide, int> EnemyArrived;
         /// <summary>Raised with true when every wave was beaten.</summary>
@@ -89,6 +91,7 @@ namespace Towline.Levels
                 _inWave = false;
                 WavesCleared++;
                 _untilNext = Wave == WaveCount ? LastBreath : _level.secondsBetweenWaves;
+                WaveCleared?.Invoke(Wave);
             }
         }
 

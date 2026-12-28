@@ -15,107 +15,121 @@ namespace Towline.EditorTools
     {
         private const float Tile = 20f;
         private const float WaterLevel = -1.1f;
-        private const float GateDistance = 76f;
-        private const float SceneryReach = 86f;
         private const float LimitHeight = 14f;
+        private const float SecondBridgeEast = 40f;
 
         // North is up, 20 m per letter, and the unit starts in the middle.
         // . level grass   m rolling grass   | - + dirt road   blank: water
         private static readonly string[] Field =
         {
-            "mm..|..mm",
-            "m...|...m",
-            "....|....",
-            "....|....",
-            "----+----",
-            "....|....",
-            "....|....",
-            "m...|...m",
-            "mm..|..mm"
+            "mmmm..|..mmmm",
+            "mmm...|...mmm",
+            "mm....|....mm",
+            "m.....|.....m",
+            "......|......",
+            "......|......",
+            "------+------",
+            "......|......",
+            "......|......",
+            "m.....|.....m",
+            "mm....|....mm",
+            "mmm...|...mmm",
+            "mmmm..|..mmmm"
         };
 
         private static readonly string[] Road =
         {
-            "mmm.|.mmm",
-            "mm..|..mm",
-            "m...|...m",
-            "....|....",
-            "....|....",
-            "....|....",
-            "m...|...m",
-            "mm..|..mm",
-            "mmm.|.mmm"
+            "mmmmm.|.mmmmm",
+            "mmm...|...mmm",
+            "mm....|....mm",
+            "m.....|.....m",
+            "......+------",
+            "......|......",
+            "......|......",
+            "......|......",
+            "------+......",
+            "m.....|.....m",
+            "mm....|....mm",
+            "mmm...|...mmm",
+            "mmmmm.|.mmmmm"
         };
 
         private static readonly string[] Strait =
         {
-            "mm..|..mm",
-            "....|....",
-            "         ",
-            "         ",
-            "         ",
-            "         ",
-            "         ",
-            "....|....",
-            "mm..|..mm"
+            "mmmm...|.|.mmmm",
+            "mmm....|.|..mmm",
+            "mm.....|.|...mm",
+            "-------+-+-----",
+            ".......|.|.....",
+            "               ",
+            "               ",
+            "               ",
+            "               ",
+            "               ",
+            ".......|.|.....",
+            "-------+-+-----",
+            "mm.....|.|...mm",
+            "mmm....|.|..mmm",
+            "mmmm...|.|.mmmm"
         };
 
-        /// <summary>Piece, east, north, and the way it faces.</summary>
+        /// <summary>
+        /// Piece, east, north, and the way it faces. The playing field reaches 66 m each way. Buildings stand in a few
+        /// corners of it, the wide middle is free, and vehicles drive over everything small.
+        /// </summary>
         private static readonly (string piece, float x, float z, float yaw)[] FieldProps =
         {
-            // Low wall on the left, wrecked truck on the right. The rest of the field stays open.
-            ("Wall_Stone", -11f, 4.8f, 94f), ("Wall_Stone", -11f, 8.8f, 87f), ("Wall_Stone", -11.5f, 12.8f, 78f),
-            ("Wreck_Truck", 11f, 6.5f, 28f), ("Crates", 14.5f, 9f, 40f), ("Signpost", 4.6f, 4.6f, 20f),
-            ("Bush", -13f, 15.5f, 0f), ("Bush", 17f, -14f, 0f), ("Rock", -17f, -15f, 0f),
-            // The farmland round it.
-            ("House_Red", -34f, 14f, 140f), ("Barn", -36f, 30f, 120f), ("Well", -26f, 21f, 0f), ("Hay", -28f, 32f, 20f),
-            ("Hay", -25.5f, 34f, 80f), ("Field", 32f, 16f, 0f), ("Field", 32f, 26f, 0f), ("Field", 42f, 16f, 0f),
-            ("Field", 42f, 26f, 0f), ("Windmill", 30f, 40f, 210f), ("Field", -32f, -18f, 0f), ("Field", -32f, -28f, 0f),
-            ("House_Cottage", 32f, -17f, 320f), ("Cart", 25f, -11f, 60f), ("Hay", 28f, -27f, 45f),
-            ("Fence", 26f, 10f, 0f), ("Fence", 29.1f, 10f, 0f), ("Fence", 32.2f, 10f, 0f),
-            ("Fence", -26f, -11.5f, 0f), ("Fence", -29.1f, -11.5f, 0f), ("Fence", -32.2f, -11.5f, 0f)
+            ("House_Red", -50f, 42f, 140f), ("Barn", -56f, 54f, 120f), ("Well", -42f, 50f, 0f), ("Hay", -46f, 34f, 20f),
+            ("Hay", -42f, 37f, 80f), ("Field", 48f, 44f, 0f), ("Field", 48f, 54f, 0f), ("Field", 58f, 44f, 0f),
+            ("Field", 58f, 54f, 0f), ("Windmill", 36f, 58f, 210f), ("Field", -50f, -44f, 0f), ("Field", -50f, -54f, 0f),
+            ("Field", -40f, -54f, 0f), ("House_Cottage", 52f, -46f, 320f), ("Cart", 44f, -40f, 60f), ("Hay", 50f, -58f, 45f),
+            ("Fence", 45f, 37f, 0f), ("Fence", 48.1f, 37f, 0f), ("Fence", 51.2f, 37f, 0f),
+            ("Fence", -48f, -37.5f, 0f), ("Fence", -51.1f, -37.5f, 0f), ("Fence", -54.2f, -37.5f, 0f),
+            ("Signpost", 5.6f, 6f, 20f), ("Crates", 20f, 16f, 40f), ("Bush", -22f, 14f, 0f), ("Bush", 28f, -20f, 0f),
+            ("Bush", -30f, -22f, 40f), ("Hay", 16f, -34f, 10f)
         };
 
         private static readonly (string piece, float x, float z, float yaw)[] RoadProps =
         {
-            // The ridge hides the eastern clearing from the road. Its ends are open.
-            ("Ridge_Hedge", 10f, -9f, 90f), ("Ridge_Hedge", 10.4f, -1f, 92f), ("Ridge_Hedge", 10f, 7f, 88f),
-            ("Bush", 11f, 13f, 0f), ("Bush", 9.5f, -15f, 40f),
-            // Scattered trees and one small farm building.
-            ("House_Cottage", 24f, 24f, 220f), ("Hay", 18f, 25f, 30f), ("Fence", 18.5f, 20.5f, 0f),
-            ("Tree", -11f, 19f, 0f), ("Tree", -24f, 13f, 70f), ("Tree", -14f, -17f, 160f), ("Tree", -26f, -18f, 20f),
-            ("Tree", 24f, -10f, 90f), ("Tree", 16f, -24f, 200f), ("Tree", -20f, 28f, 300f), ("Rock", -21f, -3f, 30f),
-            ("Signpost", 5.4f, -7f, 0f), ("Barn", -48f, 26f, 110f), ("Field", -44f, 8f, 0f), ("Field", 46f, 14f, 0f),
-            ("Field", 46f, 24f, 0f)
+            // The ridge hides the eastern clearing from the road. There is a wide way round both ends.
+            ("Ridge_Hedge", 24f, -9f, 90f), ("Ridge_Hedge", 24.4f, -1f, 92f), ("Ridge_Hedge", 24f, 7f, 88f),
+            ("Bush", 25f, 13f, 0f), ("Bush", 23.5f, -15f, 40f),
+            ("House_Cottage", 50f, 54f, 220f), ("Hay", 42f, 55f, 30f), ("Fence", 42f, 49f, 0f), ("Fence", 45.1f, 49f, 0f),
+            ("Barn", -54f, 48f, 110f), ("Hay", -46f, 44f, 10f), ("Field", -54f, 20f, 0f), ("Field", -54f, 10f, 0f),
+            ("Field", 54f, -44f, 0f), ("Field", 54f, -54f, 0f), ("House_Red", -48f, -58f, 30f), ("Cart", -40f, -54f, 80f),
+            ("Signpost", 6f, -34f, 0f), ("Bush", -22f, 8f, 0f), ("Bush", -26f, -20f, 70f), ("Crates", -14f, 30f, 20f)
         };
 
         private static readonly (string piece, float x, float z, float yaw)[] StraitProps =
         {
             ("Bridge_Tower", 10.4f, 44f, 0f), ("Bridge_Tower", -10.4f, 44f, 0f), ("Bridge_Tower", 10.4f, -44f, 0f),
             ("Bridge_Tower", -10.4f, -44f, 0f),
-            ("House_Tall", 16f, 68f, 200f), ("House_Red", -18f, 70f, 150f), ("Crates", 9f, 56f, 20f), ("Lamp", -6f, 54f, 0f),
-            ("House_Cottage", -17f, -68f, 40f), ("Barn", 22f, -70f, 330f), ("Lamp", 6f, -54f, 180f), ("Cart", 9f, -60f, 70f),
-            ("Signpost", -5.5f, -57f, 0f)
+            ("Bridge_Tower", 50.4f, 44f, 0f), ("Bridge_Tower", 29.6f, 44f, 0f), ("Bridge_Tower", 50.4f, -44f, 0f),
+            ("Bridge_Tower", 29.6f, -44f, 0f),
+            ("House_Tall", -34f, 90f, 200f), ("House_Red", -48f, 86f, 150f), ("Crates", 20f, 62f, 20f), ("Lamp", -8f, 58f, 0f),
+            ("House_Cottage", -46f, -88f, 40f), ("Barn", 60f, -88f, 330f), ("Lamp", 8f, -58f, 180f), ("Cart", 20f, -64f, 70f),
+            ("Signpost", -7f, -62f, 0f), ("Hay", 56f, -76f, 0f), ("Bush", -26f, -66f, 0f), ("Bush", 58f, 64f, 0f)
         };
 
-        /// <summary>What stands on the bridge itself, set down on its surface.</summary>
+        /// <summary>What stands on the bridges themselves, set down on their surface.</summary>
         private static readonly (string piece, float x, float z, float yaw)[] BridgeProps =
         {
-            ("Wreck_Truck", 5.2f, -17f, 200f), ("Sandbags", -18f, 16.6f, 300f), ("Sandbags", -18.2f, 7.6f, 240f),
-            ("Crates", 6.2f, 24f, 15f), ("Sandbags", -5.6f, 30f, 180f)
+            ("Sandbags", -18f, 16.6f, 300f), ("Sandbags", -18.2f, 7.6f, 240f),
+            ("Sandbags", SecondBridgeEast + 18f, -16.6f, 120f), ("Sandbags", SecondBridgeEast + 18.2f, -7.6f, 60f)
         };
 
         public static LevelAreaComponent[] Build(out Object[] lookouts)
         {
-            LevelAreaComponent field = Area("Level1_Crossroad", Field, FieldProps, new Vector2(22f, 22f));
-            LevelAreaComponent road = Area("Level2_Flanks", Road, RoadProps, new Vector2(31f, 36f));
-            LevelAreaComponent strait = Area("Level3_Bridge", Strait, StraitProps, new Vector2(24f, 39f));
+            LevelAreaComponent field = Area("Level1_Crossroad", Field, FieldProps, new Vector2(66f, 66f));
+            LevelAreaComponent road = Area("Level2_Flanks", Road, RoadProps, new Vector2(66f, 66f));
+            LevelAreaComponent strait = Area("Level3_Bridge", Strait, StraitProps, new Vector2(66f, 92f));
 
-            Transform bridge = Group(strait.transform, "Bridge");
-            LevelPieces.Place("Bridge_Long", bridge, Vector3.zero, 0f);
+            Transform bridge = Group(strait.transform, "Bridges");
+            GameObject west = LevelPieces.Place("Bridge_Long", bridge, Vector3.zero, 0f);
+            GameObject east = LevelPieces.Place("Bridge_Long", bridge, Vector3.right * SecondBridgeEast, 180f);
             Physics.SyncTransforms();
             PlaceAll(bridge, BridgeProps);
-            lookouts = new Object[] { Lookout(bridge) };
+            lookouts = new Object[] { Lookout(bridge, west.transform), Lookout(bridge, east.transform) };
             strait.gameObject.SetActive(false);
             field.gameObject.SetActive(true);
             return new[] { field, road, strait };
@@ -140,7 +154,8 @@ namespace Towline.EditorTools
             Transform props3d = Group(area.transform, "Props");
             PlaceAll(props3d, props);
             Physics.SyncTransforms();
-            Scenery(Group(area.transform, "Scenery"), limits);
+            float edge = map.Length * Tile * 0.5f - 4f;
+            Scenery(Group(area.transform, "Scenery"), limits, edge);
 
             Transform walls = Group(area.transform, "PlayerLimits");
             for (int i = -1; i <= 1; i += 2)
@@ -150,7 +165,7 @@ namespace Towline.EditorTools
             }
 
             LevelAreaComponent component = area.AddComponent<LevelAreaComponent>();
-            BuilderAssets.Wire(component, "playerLimits", walls.gameObject, "gates", Gates(area.transform, map));
+            BuilderAssets.Wire(component, "playerLimits", walls.gameObject, "limitEast", limits.x, "limitNorth", limits.y, "halfSize", edge);
             return component;
         }
 
@@ -184,6 +199,7 @@ namespace Towline.EditorTools
                 {
                     LevelPieces.Place((row + column) % 2 == 0 ? "Shore_A" : "Shore_B", ground,
                         center + turn * Vector3.forward * Tile * 0.5f, side * 90f);
+                    Bank(ground, center, turn, IsBridgehead(map, row, column, side));
                 }
 
                 if (sea && IsSea(map, row, column, (side + 1) % 4))
@@ -203,29 +219,25 @@ namespace Towline.EditorTools
             return !inside || map[nextRow][nextColumn] == ' ';
         }
 
-        private static Object[] Gates(Transform area, string[] map)
+        /// <summary>A road that runs into the water goes on as a bridge.</summary>
+        private static bool IsBridgehead(string[] map, int row, int column, int side)
         {
-            Transform parent = Group(area, "Gates");
-            List<Object> gates = new List<Object>();
-            foreach (LevelSide side in new[] { LevelSide.North, LevelSide.East, LevelSide.South, LevelSide.West })
+            bool inside = side == 0 ? row > 0 : row < map.Length - 1;
+            return map[row][column] == '|' && side % 2 == 0 && inside;
+        }
+
+        /// <summary>Keeps vehicles out of the water, with a gap as wide as the roadway where a bridge begins.</summary>
+        private static void Bank(Transform ground, Vector3 center, Quaternion turn, bool isBridgehead)
+        {
+            const float gap = 8.4f;
+            const float half = Tile * 0.5f;
+            float length = isBridgehead ? half - gap : Tile;
+            foreach (float x in isBridgehead ? new[] { -(half + gap) * 0.5f, (half + gap) * 0.5f } : new[] { 0f })
             {
-                Vector3 outward = Quaternion.Euler(0f, (int)side * 90f, 0f) * Vector3.forward;
-                int row = map.Length / 2 - Mathf.RoundToInt(outward.z * 4f);
-                int column = map.Length / 2 + Mathf.RoundToInt(outward.x * 4f);
-                if (map[row][column] == ' ')
-                {
-                    continue;
-                }
-
-                LevelGateComponent gate = new GameObject("Gate" + side).AddComponent<LevelGateComponent>();
-                gate.transform.SetParent(parent, false);
-                gate.transform.localPosition = outward * GateDistance;
-                gate.transform.localRotation = Quaternion.LookRotation(-outward);
-                BuilderAssets.Wire(gate, "side", side);
-                gates.Add(gate);
+                Vector3 size = turn * new Vector3(length, LimitHeight, 1f);
+                LevelPieces.Wall(ground, "Bank", center + turn * new Vector3(x, 3f, half),
+                    new Vector3(Mathf.Abs(size.x), size.y, Mathf.Abs(size.z)));
             }
-
-            return gates.ToArray();
         }
 
         private static void PlaceAll(Transform parent, IEnumerable<(string piece, float x, float z, float yaw)> props)
@@ -236,26 +248,26 @@ namespace Towline.EditorTools
             }
         }
 
-        /// <summary>Woods, bushes and flowers beyond the playing field, clear of the ways in.</summary>
-        private static void Scenery(Transform parent, Vector2 limits)
+        /// <summary>Woods and rocks beyond the playing field; inside it only bushes, flowers and grass.</summary>
+        private static void Scenery(Transform parent, Vector2 limits, float edge)
         {
             System.Random random = new System.Random(21);
             List<Vector3> used = new List<Vector3>();
-            Spread(parent, "Tree", 75, 4f, limits + Vector2.one * 7f, random, used);
-            Spread(parent, "Bush", 40, 3.5f, limits + Vector2.one * 4f, random, used);
-            Spread(parent, "Rock", 12, 6f, limits + Vector2.one * 5f, random, used);
-            Spread(parent, "Flowers", 60, 2.4f, Vector2.one * 5f, random, used, 0.65f);
-            Spread(parent, "Tuft", 160, 1.8f, Vector2.one * 5f, random, used);
-            Spread(parent, "Pebbles", 40, 2f, Vector2.zero, random, used);
+            Spread(parent, "Tree", 130, 4.5f, limits + Vector2.one * 5f, edge, random, used);
+            Spread(parent, "Rock", 16, 7f, limits + Vector2.one * 5f, edge, random, used);
+            Spread(parent, "Bush", 60, 7f, Vector2.one * 12f, edge, random, used);
+            Spread(parent, "Flowers", 90, 4f, Vector2.one * 5f, edge, random, used, 0.65f);
+            Spread(parent, "Tuft", 240, 3f, Vector2.one * 5f, edge, random, used);
+            Spread(parent, "Pebbles", 70, 4f, Vector2.zero, edge, random, used);
         }
 
         private static void Spread(
-            Transform parent, string piece, int count, float spacing, Vector2 keepOut, System.Random random,
+            Transform parent, string piece, int count, float spacing, Vector2 keepOut, float edge, System.Random random,
             List<Vector3> used, float size = 1f)
         {
             for (int attempt = 0, placed = 0; attempt < count * 50 && placed < count; attempt++)
             {
-                Vector3 spot = new Vector3(Range(random, -SceneryReach, SceneryReach), 0f, Range(random, -SceneryReach, SceneryReach));
+                Vector3 spot = new Vector3(Range(random, -edge, edge), 0f, Range(random, -edge, edge));
                 bool inside = Mathf.Abs(spot.x) < keepOut.x && Mathf.Abs(spot.z) < keepOut.y;
                 bool onWayIn = Mathf.Abs(spot.x) < 6f || Mathf.Abs(spot.z) < 6f;
                 if (inside || onWayIn || used.Any(other => (other - spot).sqrMagnitude < spacing * spacing)
@@ -271,11 +283,11 @@ namespace Towline.EditorTools
             }
         }
 
-        private static Object Lookout(Transform bridge)
+        private static Object Lookout(Transform parent, Transform bridge)
         {
             GameObject lookout = new GameObject("Lookout") { layer = Layers.Player };
-            lookout.transform.SetParent(bridge, false);
-            lookout.transform.localPosition = new Vector3(-14f, LevelPieces.DeckHeight + 3f, 12f);
+            lookout.transform.SetParent(parent, false);
+            lookout.transform.position = bridge.TransformPoint(new Vector3(-14f, LevelPieces.DeckHeight + 3f, 12f));
             BoxCollider area = lookout.AddComponent<BoxCollider>();
             area.isTrigger = true;
             area.size = new Vector3(12.5f, 6f, 14f);

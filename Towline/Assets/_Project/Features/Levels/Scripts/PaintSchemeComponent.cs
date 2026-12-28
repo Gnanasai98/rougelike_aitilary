@@ -4,13 +4,16 @@ using UnityEngine;
 
 namespace Towline.Levels
 {
-    /// <summary>Swaps the unit's paint once the player has earned the desert colours.</summary>
+    /// <summary>Swaps the unit's paint once the player has won the last level.</summary>
     public sealed class PaintSchemeComponent : MonoBehaviour
     {
         [Tooltip("Each standard material, and at the same place in the other list its desert version.")]
         [SerializeField] private Material[] standard;
         [SerializeField] private Material[] desert;
         [SerializeField] private Renderer[] renderers;
+
+        [Tooltip("Winning this level, counted from 0, earns the desert paint.")]
+        [SerializeField] private int earnedByLevel = 2;
 
         private LevelProgressService _progress;
 
@@ -23,7 +26,7 @@ namespace Towline.Levels
 
         private void Apply()
         {
-            if (!_progress.Has(LevelUpgrade.DesertPaint))
+            if (!_progress.IsWon(earnedByLevel))
             {
                 return;
             }

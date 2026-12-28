@@ -38,6 +38,7 @@ namespace Towline.Levels
         public bool IsArmed => true;
         public float HealthLeft => health.Health.Fraction;
         public bool IsBayOpen => _movement.IsBayOpen;
+        public bool IsFurious => _movement.IsFurious;
         public float SecondsToDrop => _movement.SecondsToDrop;
 
         public void Begin(BomberConfig config, Transform player, Action onDestroyed)
@@ -74,6 +75,7 @@ namespace Towline.Levels
                 return;
             }
 
+            _movement.IsFurious = HealthLeft < _config.furiousBelow;
             _movement.Tick(Time.deltaTime, _player.position);
             transform.position = _movement.Position;
             Quaternion heading = Quaternion.LookRotation(_movement.Velocity);
@@ -104,9 +106,10 @@ namespace Towline.Levels
 
         private void AimBombs(Vector3 target, Vector3 direction)
         {
-            for (int i = 0; i < _config.bombs; i++)
+            int bombs = IsFurious ? _config.furiousBombs : _config.bombs;
+            for (int i = 0; i < bombs; i++)
             {
-                Vector3 spot = target + direction * ((i - (_config.bombs - 1) * 0.5f) * _config.bombSpacing);
+                Vector3 spot = target + direction * ((i - (bombs - 1) * 0.5f) * _config.bombSpacing);
                 BombComponent bomb = Instantiate(bombPrefab, transform.parent);
                 bomb.Aim(_config, spot, transform);
                 _waiting.Add(bomb);

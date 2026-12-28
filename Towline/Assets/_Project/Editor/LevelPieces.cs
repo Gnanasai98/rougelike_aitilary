@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Linq;
 using Towline.Core;
+using Towline.Levels;
 using UnityEditor;
 using UnityEngine;
 
@@ -11,6 +13,12 @@ namespace Towline.EditorTools
         public const float DeckHeight = 2.5f;
 
         private const string Feature = "Levels";
+        /// <summary>Small things that vehicles drive over, so that they never stop the player.</summary>
+        private static readonly string[] Soft =
+        {
+            "Bush", "Hay", "Fence", "Cart", "Crates", "Sandbags", "Signpost", "Lamp", "Field"
+        };
+
         private static readonly Dictionary<string, GameObject> Prefabs = new Dictionary<string, GameObject>();
 
         public static void Forget()
@@ -24,7 +32,26 @@ namespace Towline.EditorTools
             instance.transform.localPosition = position;
             instance.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
             instance.transform.localScale = Vector3.one * scale;
+            if (Soft.Contains(piece))
+            {
+                Soften(instance);
+            }
+
             return instance;
+        }
+
+        private static void Soften(GameObject instance)
+        {
+            Collider[] colliders = instance.GetComponentsInChildren<Collider>();
+            foreach (Collider item in colliders)
+            {
+                item.isTrigger = true;
+            }
+
+            if (colliders.Length > 0)
+            {
+                instance.AddComponent<CrushableComponent>();
+            }
         }
 
         /// <summary>An invisible wall that only vehicles notice.</summary>

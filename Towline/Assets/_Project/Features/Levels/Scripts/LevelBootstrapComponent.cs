@@ -20,6 +20,7 @@ namespace Towline.Levels
         private const float PlantingThump = 1.6f;
 
         [SerializeField] private LevelConfig[] levels;
+        [SerializeField] private LevelUpgradeConfig[] upgrades;
         [SerializeField] private VehicleConfig vehicleConfig;
         [SerializeField] private TowingConfig towingConfig;
         [SerializeField] private AccuracyConfig accuracyConfig;
@@ -41,19 +42,29 @@ namespace Towline.Levels
             Physics.IgnoreLayerCollision(Layers.Player, Layers.Ground);
             ServiceLocator.Clear();
 
-            LevelProgressService progress = new LevelProgressService(key => PlayerPrefs.GetInt(key, 0), Save);
-            LevelUpgradeService upgrades = new LevelUpgradeService(progress, deploymentConfig, accuracyConfig, cannonConfig);
+            LevelProgressService progress = new LevelProgressService(Load, PlayerPrefs.SetInt);
+            LevelWalletService wallet = new LevelWalletService(Load, PlayerPrefs.SetInt);
+            LevelUnitConfigs originals = new LevelUnitConfigs(
+                vehicleConfig, accuracyConfig, deploymentConfig, antiAirConfig, cannonConfig);
+            LevelUpgradeService upgraded = new LevelUpgradeService(upgrades, progress, originals);
+            LevelUnitConfigs unit = upgraded.Unit;
             LevelRunService run = new LevelRunService();
             LevelStatsService stats = new LevelStatsService();
             ServiceLocator.Register(progress);
+            ServiceLocator.Register(wallet);
+            ServiceLocator.Register(upgraded);
+            ServiceLocator.Register(new LevelShopService(upgrades, progress, wallet));
             ServiceLocator.Register(run);
             ServiceLocator.Register(stats);
-            ServiceLocator.Register(new LevelFlowService(levels, run, stats, progress));
+            LevelFlowService flow = new LevelFlowService(levels, run, stats, progress, wallet);
+            ServiceLocator.Register(flow);
+            progress.Changed += PlayerPrefs.Save;
+            flow.StateChanged += _ => PlayerPrefs.Save();
 
             GameSettingsService settings = new GameSettingsService();
-            VehicleService vehicle = new VehicleService(vehicleConfig);
-            AccuracyService accuracy = new AccuracyService(upgrades.Accuracy);
-            DeploymentService deployment = new DeploymentService(upgrades.Deployment);
+            VehicleService vehicle = new VehicleService(unit.Vehicle);
+            AccuracyService accuracy = new AccuracyService(unit.Accuracy);
+            DeploymentService deployment = new DeploymentService(unit.Deployment);
             TargetRegistryService registry = new TargetRegistryService();
             ServiceLocator.Register<IPlayerInputService>(new PlayerInputService());
             ServiceLocator.Register<IGroundService>(new GroundService());
@@ -73,9 +84,8 @@ namespace Towline.Levels
             accuracyComponent.Bind(() => vehicle.IsMoving, () => deployment.State == DeploymentState.Deployed);
             deploymentComponent.Bind(() => vehicle.Speed);
 
-            // A copy, because a raised position changes its damage while playing.
-            antiAirGun.Bind(new WeaponService(Instantiate(antiAirConfig), accuracy, () => Random.value));
-            groundCannon.Bind(new WeaponService(upgrades.Cannon, accuracy, () => Random.value));
+            antiAirGun.Bind(new WeaponService(unit.Artillery, accuracy, () => Random.value));
+            groundCannon.Bind(new WeaponService(unit.Cannon, accuracy, () => Random.value));
             groundCannon.Fired += vehicleSuspension.Recoil;
             antiAirGun.Fired += trailerSuspension.Recoil;
             trailerSuspension.BindWheelLift(() => deployment.Progress);
@@ -88,10 +98,9 @@ namespace Towline.Levels
             };
         }
 
-        private static void Save(string key, int value)
+        private static int Load(string key)
         {
-            PlayerPrefs.SetInt(key, value);
-            PlayerPrefs.Save();
+            return PlayerPrefs.GetInt(key, 0);
         }
     }
 }
