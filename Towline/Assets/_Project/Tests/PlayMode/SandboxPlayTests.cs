@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Towline.Accuracy;
@@ -43,6 +44,7 @@ namespace Towline.Tests
         {
             _settings.DeployMode = _chosenMode;
             Time.timeScale = 1f;
+            Time.maximumDeltaTime = 1f / 3f;
             yield return null;
         }
 
@@ -201,6 +203,133 @@ namespace Towline.Tests
             yield return null;
             Assert.AreEqual(GameState.Home, _flow.State);
             Assert.AreEqual(0, ServiceLocator.Get<TargetSpawnerService>().AliveCount);
+        }
+
+        [UnityTest]
+        public IEnumerator EveryEnemyTankOnTheMapReachesThePlayer()
+        {
+            StopThePlayerFiring();
+            ServiceLocator.Get<TargetSpawnerService>().Clear();
+            yield return null;
+            IRouteService routes = ServiceLocator.Get<IRouteService>();
+            Transform vehicle = Object.FindObjectOfType<VehicleComponent>().transform;
+            TargetFactoryComponent factory = Object.FindObjectOfType<TargetFactoryComponent>();
+
+            // One tank every 28 m over the whole island: hilltops, both river banks, woods, farm and town.
+            List<TargetDummyComponent> tanks = new List<TargetDummyComponent>();
+            for (float x = -98f; x <= 98f; x += 28f)
+            {
+                for (float z = -98f; z <= 98f; z += 28f)
+                {
+                    Vector3 start = routes.NearestReachable(new Vector3(x, 0f, z));
+                    Assert.Less(Vector3.Distance(start, new Vector3(x, 0f, z)), 16f, "a part of the island is cut off");
+                    factory.Create(SandboxTargetType.MovingTank, start, () => { });
+                }
+            }
+
+            tanks.AddRange(Object.FindObjectsOfType<TargetDummyComponent>().Where(item => item.IsArmed));
+            Dictionary<TargetDummyComponent, Vector3> starts = tanks.ToDictionary(item => item, item => item.Position);
+            HashSet<TargetDummyComponent> arrived = new HashSet<TargetDummyComponent>();
+            float slowest = 0f;
+            Hurry();
+            for (float time = 0f; time < 150f && arrived.Count < tanks.Count; time += Time.deltaTime)
+            {
+                yield return null;
+                foreach (TargetDummyComponent tank in tanks.Where(item => !arrived.Contains(item)))
+                {
+                    if (Vector3.Distance(tank.Position, vehicle.position) < 20f)
+                    {
+                        arrived.Add(tank);
+                        slowest = time;
+                    }
+                }
+            }
+
+            string missing = string.Join(", ", tanks.Where(item => !arrived.Contains(item))
+                .Select(item => $"{starts[item]} now at {item.Position}"));
+            Debug.Log($"Towline routes: {arrived.Count} of {tanks.Count} tanks arrived, the last after {slowest:0} s. {missing}");
+            Assert.IsEmpty(missing);
+        }
+
+        [UnityTest]
+        public IEnumerator EnemiesOfEveryWaveKeepAttackingAPlayerWhoMovesAbout()
+        {
+            StopThePlayerFiring();
+            Transform vehicle = Object.FindObjectOfType<VehicleComponent>().transform;
+            RoundService round = ServiceLocator.Get<RoundService>();
+            HashSet<TargetDummyComponent> met = new HashSet<TargetDummyComponent>();
+            HashSet<TargetDummyComponent> attacked = new HashSet<TargetDummyComponent>();
+            Dictionary<TargetDummyComponent, (Vector3 place, float time)> rest =
+                new Dictionary<TargetDummyComponent, (Vector3, float)>();
+            List<string> stuck = new List<string>();
+            Hurry();
+            while (round.SecondsPlayed < 118f)
+            {
+                // Over the western hill, back through town, then a stand for the last two waves.
+                float now = round.SecondsPlayed;
+                _input.SetTouchMove(now < 12f ? new Vector2(-1f, -1f) : now < 35f ? new Vector2(1f, 1f) : Vector2.zero);
+                yield return null;
+                foreach (TargetDummyComponent enemy in Object.FindObjectsOfType<TargetDummyComponent>().Where(item => item.IsArmed))
+                {
+                    met.Add(enemy);
+                    if (Vector3.Distance(enemy.Position, vehicle.position) < 22f)
+                    {
+                        attacked.Add(enemy);
+                        rest.Remove(enemy);
+                    }
+                    else if (!rest.TryGetValue(enemy, out (Vector3 place, float time) last)
+                        || Vector3.Distance(last.place, enemy.Position) > 3f)
+                    {
+                        rest[enemy] = (enemy.Position, now);
+                    }
+                    else if (now - last.time > 10f)
+                    {
+                        stuck.Add($"{enemy.name} at {enemy.Position}");
+                        rest[enemy] = (enemy.Position, now);
+                    }
+                }
+            }
+
+            string late = string.Join(", ", met.Where(item => !attacked.Contains(item)).Select(item => $"{item.name} at {item.Position}"));
+            Debug.Log($"Towline waves: wave {round.Wave}, {attacked.Count} of {met.Count} enemies came to {vehicle.position}. "
+                + $"Late: {late}. Stuck: {string.Join(", ", stuck)}");
+            Assert.AreEqual(4, round.Wave);
+            Assert.IsEmpty(stuck);
+            Assert.IsEmpty(late);
+        }
+
+        /// <summary>Leaves the enemies alone and the unit unbreakable, to watch where they drive.</summary>
+        [UnityTest]
+        public IEnumerator PlanesFlyOnAfterAPause()
+        {
+            StopThePlayerFiring();
+            Object.FindObjectOfType<SandboxController>().Spawn(SandboxTargetType.MovingPlane);
+            yield return new WaitForSeconds(0.5f);
+            _flow.Pause();
+            yield return new WaitForSecondsRealtime(0.3f);
+            _flow.Resume();
+            yield return new WaitForSeconds(0.5f);
+            foreach (TargetDummyComponent enemy in Object.FindObjectsOfType<TargetDummyComponent>())
+            {
+                Quaternion rotation = enemy.transform.rotation;
+                Assert.AreEqual(1f, Quaternion.Dot(rotation, rotation), 0.01f, enemy.name + " lost its rotation");
+            }
+        }
+
+        private static void StopThePlayerFiring()
+        {
+            foreach (WeaponComponent weapon in Object.FindObjectsOfType<WeaponComponent>())
+            {
+                weapon.enabled = false;
+            }
+
+            Object.FindObjectsOfType<HealthComponent>().Single(item => item.IsPlayer).Health.Restore(1000000f);
+        }
+
+        private static void Hurry()
+        {
+            Time.timeScale = 4f;
+            Time.maximumDeltaTime = 0.1f;
         }
 
         private static WeaponComponent FindArtillery()

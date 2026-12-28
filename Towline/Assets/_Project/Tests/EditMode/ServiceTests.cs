@@ -159,18 +159,76 @@ namespace Towline.Tests
         }
 
         [Test]
-        public void EnemyTank_GoesRoundWhatIsInItsWay()
+        public void EnemyTank_FindsTheOnlyWayThroughWallsAndDeadEnds()
         {
-            // A wall across the straight way, open at one end.
-            Func<Vector3, bool> wall = spot => Mathf.Abs(spot.z - 20f) < 2f && spot.x < 8f;
-            TankMovementService tank = new TankMovementService(Vector3.zero, 3f, 5f, wall);
+            // Two long walls with their gaps at opposite ends, and a pocket that opens toward the tank.
+            Func<Vector3, bool> wall = spot =>
+                (Mathf.Abs(spot.z - 20f) < 3f && spot.x < 39f)
+                || (Mathf.Abs(spot.z - 36f) < 3f && spot.x > -39f)
+                || (Mathf.Abs(spot.x) > 7f && Mathf.Abs(spot.x) < 13f && spot.z > 5f && spot.z < 20f);
+            Vector3 player = new Vector3(0f, 0f, 60f);
+            TankMovementService tank = Tank(Vector3.zero, wall, player, _ => false, () => true);
+            Run(180f, dt =>
+            {
+                tank.Tick(dt, player);
+                Assert.IsFalse(wall(tank.Position), $"drove into a wall at {tank.Position}");
+            });
+            Assert.Less(Vector3.Distance(tank.Position, player), 14f);
+        }
+
+        [Test]
+        public void EnemyTank_KeepsComingUntilItHasAClearShot()
+        {
+            Vector3 player = new Vector3(0f, 0f, 30f);
+            bool clear = false;
+            TankMovementService tank = Tank(Vector3.zero, _ => false, player, _ => false, () => clear);
+            Run(11f, dt => tank.Tick(dt, player));
+            Assert.Less(Vector3.Distance(tank.Position, player), 9f);
+            clear = true;
+            Run(0.5f, dt => tank.Tick(dt, player));
+            Assert.AreEqual(Vector3.zero, tank.Velocity);
+        }
+
+        [Test]
+        public void EnemyTank_GetsPastAnotherOneThatBlocksTheOnlyWay()
+        {
+            Func<Vector3, bool> wall = spot => Mathf.Abs(spot.z - 20f) < 6f && Mathf.Abs(spot.x) > 1f;
+            Vector3 player = new Vector3(0f, 0f, 60f);
+            TankMovementService tank = Tank(
+                Vector3.zero, wall, player, spot => Vector3.Distance(spot, new Vector3(0f, 0f, 20f)) < 3f, () => true);
+            Run(60f, dt => tank.Tick(dt, player));
+            Assert.Less(Vector3.Distance(tank.Position, player), 14f);
+        }
+
+        [Test]
+        public void Routes_KnowWhichPlacesAreCutOff()
+        {
+            // A closed ring of wall round one corner of the map.
+            RouteService routes = new RouteService(98f, spot => Mathf.Abs((spot - new Vector3(60f, 0f, 60f)).magnitude - 12f) < 3f);
+            routes.SetGoal(Vector3.zero);
+            Assert.IsTrue(routes.CanReachGoal(new Vector3(-90f, 0f, 90f)));
+            Assert.IsFalse(routes.CanReachGoal(new Vector3(60f, 0f, 60f)));
+            Assert.IsTrue(routes.CanReachGoal(routes.NearestReachable(new Vector3(60f, 0f, 60f))));
+        }
+
+        [Test]
+        public void EnemyPlane_AttacksAgainAndAgainWhereverThePlayerGoes()
+        {
+            SandboxConfig config = ScriptableObject.CreateInstance<SandboxConfig>();
+            PlaneMovementService plane = new PlaneMovementService(new Vector3(60f, 13f, -50f), 0f, config, 1f);
+            Vector3 player = Vector3.zero;
+            int passes = 0;
+            bool near = false;
             Run(60f, dt =>
             {
-                tank.Tick(dt, new Vector3(0f, 0f, 50f));
-                // The wall is already padded by the tank's own size, so brushing its corner by up to 20 cm is fine.
-                Assert.IsFalse(Mathf.Abs(tank.Position.z - 20f) < 1.8f && tank.Position.x < 7.8f);
+                player += Vector3.right * 4f * dt;
+                plane.Tick(dt, player);
+                Vector3 offset = plane.Position - player;
+                offset.y = 0f;
+                passes += offset.magnitude < 12f && !near ? 1 : 0;
+                near = offset.magnitude < 20f && (near || offset.magnitude < 12f);
             });
-            Assert.Less(Vector3.Distance(tank.Position, new Vector3(0f, 0f, 50f)), 6.5f);
+            Assert.GreaterOrEqual(passes, 4);
         }
 
         [Test]
@@ -441,11 +499,20 @@ namespace Towline.Tests
             public bool IsArmed => true;
         }
 
+        private static TankMovementService Tank(
+            Vector3 start, Func<Vector3, bool> wall, Vector3 player, Func<Vector3, bool> occupied, Func<bool> clearShot)
+        {
+            RouteService routes = new RouteService(98f, wall);
+            routes.SetGoal(player);
+            return new TankMovementService(
+                start, Vector3.forward, ScriptableObject.CreateInstance<SandboxConfig>(), routes, occupied, clearShot);
+        }
+
         private sealed class FakeFactory : ITargetFactory
         {
             public List<Action> Created { get; } = new List<Action>();
 
-            public bool IsFree(Vector3 position)
+            public bool IsFree(SandboxTargetType type, Vector3 position)
             {
                 return true;
             }

@@ -23,6 +23,9 @@ MonoBehaviour:
   maximumTargets: 40
   airHeight: 13
   planeSpeed: 11
-  planeCircleRadius: 22
+  planeTurnDegreesPerSecond: 70
+  planeTurnBackDistance: 26
   tankSpeed: 2.2
   tankStopDistance: 13
+  catchUpDistance: 45
+  catchUpMultiplier: 2.5

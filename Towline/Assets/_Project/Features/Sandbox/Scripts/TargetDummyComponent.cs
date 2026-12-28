@@ -11,8 +11,8 @@ namespace Towline.Sandbox
     {
         private const float TankHalfLength = 1.7f;
         private const float TankHalfWidth = 1.1f;
-        private const float TankClearance = 1.5f;
-        private static readonly Collider[] Nearby = new Collider[16];
+        private const float GunHeight = 1.8f;
+        private const float AimHeight = 1.3f;
 
         [SerializeField] private SandboxTargetType type;
         [SerializeField] private TargetKind kind;
@@ -54,6 +54,12 @@ namespace Towline.Sandbox
 
         private void Update()
         {
+            // No time passes while the game is paused, and turn rates cannot be worked out from none.
+            if (Time.deltaTime <= 0f)
+            {
+                return;
+            }
+
             _movement.Tick(Time.deltaTime, _player.position);
             transform.position = kind == TargetKind.Ground
                 ? _ground.OnGround(_movement.Position)
@@ -107,30 +113,20 @@ namespace Towline.Sandbox
             {
                 case SandboxTargetType.MovingPlane:
                     return new PlaneMovementService(
-                        transform.position, config.planeCircleRadius, config.planeSpeed,
-                        UnityEngine.Random.Range(0f, Mathf.PI * 2f));
+                        transform.position, transform.eulerAngles.y, config, UnityEngine.Random.value < 0.5f ? 1f : -1f);
                 case SandboxTargetType.MovingTank:
                     return new TankMovementService(
-                        transform.position, config.tankSpeed, config.tankStopDistance, IsBlocked);
+                        transform.position, transform.forward, config, ServiceLocator.Get<IRouteService>(),
+                        position => TankProbe.IsOccupied(_ground, position, transform), HasClearShot);
                 default:
                     return new StaticMovementService(transform.position);
             }
         }
 
-        private bool IsBlocked(Vector3 position)
+        private bool HasClearShot()
         {
-            Vector3 center = _ground.OnGround(position, TankClearance + 0.4f);
-            int count = Physics.OverlapSphereNonAlloc(
-                center, TankClearance, Nearby, Layers.ObstacleMask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
-            {
-                if (Nearby[i].transform != transform)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return TankProbe.HasClearShot(
+                transform.position + Vector3.up * GunHeight, _player.position + Vector3.up * AimHeight);
         }
 
         private void OnDied()
