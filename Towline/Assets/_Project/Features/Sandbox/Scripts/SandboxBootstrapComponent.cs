@@ -40,6 +40,8 @@ namespace Towline.Sandbox
             DeploymentService deployment = new DeploymentService(configs.Deployment);
             TargetRegistryService registry = new TargetRegistryService();
             GroundService ground = new GroundService();
+            RouteService routes = new RouteService(
+                configs.Sandbox.arenaHalfSize, position => TankProbe.IsWalled(ground, position));
             GameSettingsService settings = new GameSettingsService();
             RoundService round = new RoundService(configs.Round);
             Physics.IgnoreLayerCollision(Layers.Player, Layers.Ground);
@@ -47,6 +49,7 @@ namespace Towline.Sandbox
             ServiceLocator.Clear();
             ServiceLocator.Register<IPlayerInputService>(new PlayerInputService());
             ServiceLocator.Register<IGroundService>(ground);
+            ServiceLocator.Register<IRouteService>(routes);
             ServiceLocator.Register<IGameSettingsService>(settings);
             ServiceLocator.Register(round);
             ServiceLocator.Register(new GameFlowService(
@@ -60,7 +63,7 @@ namespace Towline.Sandbox
             ServiceLocator.Register<IProjectilePool>(projectiles);
             ServiceLocator.Register<IEffects>(effects);
 
-            targetFactory.Bind(configs.Sandbox, configs.EnemyTankGun, configs.EnemyPlaneGun, ground);
+            targetFactory.Bind(configs.Sandbox, configs.EnemyTankGun, configs.EnemyPlaneGun, ground, routes);
             ServiceLocator.Register(new TargetSpawnerService(targetFactory, configs.Sandbox, () => Random.value));
 
             deployment.Mode = settings.DeployMode;

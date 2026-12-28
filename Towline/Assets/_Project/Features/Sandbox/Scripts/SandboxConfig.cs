@@ -22,9 +22,15 @@ namespace Towline.Sandbox
         [Tooltip("Above sea level. Hills are up to 5 m high.")]
         public float airHeight = 13f;
         public float planeSpeed = 11f;
-        public float planeCircleRadius = 22f;
+        public float planeTurnDegreesPerSecond = 70f;
+        [Tooltip("How far a plane flies past the player before it turns for the next attack.")]
+        public float planeTurnBackDistance = 26f;
         public float tankSpeed = 2.2f;
+        [Tooltip("A tank halts this close to the player, as soon as no building or hill is in the way.")]
         public float tankStopDistance = 13f;
+        [Tooltip("Enemies further away than this, well off screen, hurry until they are closer.")]
+        public float catchUpDistance = 45f;
+        public float catchUpMultiplier = 2.5f;
 
         [Header("Enemy guns")]
         public float tankFireRange = 30f;
@@ -32,5 +38,11 @@ namespace Towline.Sandbox
         [Tooltip("Shells in one burst from a plane.")]
         public int planeBurst = 4;
         public float planeSecondsBetweenBursts = 2.6f;
+
+        /// <summary>How much faster than usual an enemy moves at this distance from the player.</summary>
+        public float CatchUp(float distance)
+        {
+            return distance > catchUpDistance ? catchUpMultiplier : 1f;
+        }
     }
 }

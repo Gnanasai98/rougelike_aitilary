@@ -7,7 +7,7 @@ namespace Towline.Sandbox
     /// <summary>Chooses what to spawn, where and when; destroyed targets come back after a short delay.</summary>
     public sealed class TargetSpawnerService
     {
-        private const int PlacementAttempts = 12;
+        private const int PlacementAttempts = 30;
 
         private readonly ITargetFactory _factory;
         private readonly SandboxConfig _config;
@@ -120,7 +120,7 @@ namespace Towline.Sandbox
                 position.x = Mathf.Clamp(position.x, -_config.arenaHalfSize, _config.arenaHalfSize);
                 position.z = Mathf.Clamp(position.z, -_config.arenaHalfSize, _config.arenaHalfSize);
                 position.y = airborne ? _config.airHeight : 0f;
-                if (inside && _factory.IsFree(position))
+                if (inside && _factory.IsFree(type, position))
                 {
                     break;
                 }

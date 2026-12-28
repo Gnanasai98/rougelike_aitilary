@@ -2,22 +2,27 @@ using UnityEngine;
 
 namespace Towline.Sandbox
 {
-    /// <summary>Flies a figure of eight at constant height and roughly constant speed.</summary>
+    /// <summary>Flies straight at the player, passes overhead, then swings round for the next attack.</summary>
     public sealed class PlaneMovementService : ITargetMovement
     {
-        private readonly Vector3 _center;
-        private readonly float _radius;
-        private readonly float _speed;
-        private float _phase;
+        private const float PassDistance = 7f;
+        private const float MissedDistance = 16f;
+        private const float MissedAngle = 60f;
+        private const float BreakAwayDegrees = 30f;
 
-        public PlaneMovementService(Vector3 center, float radius, float speed, float startPhase)
+        private readonly SandboxConfig _config;
+        private readonly float _side;
+        private float _heading;
+        private float _leaving;
+        private bool _attacking = true;
+
+        /// <param name="side">1 or -1: the way it breaks off after an attack.</param>
+        public PlaneMovementService(Vector3 position, float heading, SandboxConfig config, float side)
         {
-            _center = center;
-            _radius = radius;
-            _speed = speed;
-            _phase = startPhase;
-            Position = PointAt(_phase);
-            Velocity = TangentAt(_phase).normalized * _speed;
+            Position = position;
+            _heading = heading;
+            _config = config;
+            _side = side;
         }
 
         public Vector3 Position { get; private set; }
@@ -25,20 +30,30 @@ namespace Towline.Sandbox
 
         public void Tick(float deltaTime, Vector3 playerPosition)
         {
-            // Dividing by the tangent length keeps the ground speed even around the curve.
-            _phase += _speed * deltaTime / Mathf.Max(0.1f, TangentAt(_phase).magnitude);
-            Position = PointAt(_phase);
-            Velocity = TangentAt(_phase).normalized * _speed;
-        }
+            Vector3 offset = playerPosition - Position;
+            offset.y = 0f;
+            float distance = offset.magnitude;
+            float toPlayer = Mathf.Atan2(offset.x, offset.z) * Mathf.Rad2Deg;
+            if (_attacking)
+            {
+                // A plane that is close and pointing elsewhere would only circle, so it flies on and comes back.
+                bool missed = distance < MissedDistance && Mathf.Abs(Mathf.DeltaAngle(_heading, toPlayer)) > MissedAngle;
+                if (distance < PassDistance || missed)
+                {
+                    _attacking = false;
+                    _leaving = _heading + BreakAwayDegrees * _side;
+                }
+            }
+            else if (distance > _config.planeTurnBackDistance)
+            {
+                _attacking = true;
+            }
 
-        private Vector3 PointAt(float phase)
-        {
-            return _center + new Vector3(Mathf.Sin(phase), 0f, Mathf.Sin(phase * 2f) * 0.5f) * _radius;
-        }
-
-        private Vector3 TangentAt(float phase)
-        {
-            return new Vector3(Mathf.Cos(phase), 0f, Mathf.Cos(phase * 2f)) * _radius;
+            _heading = Mathf.MoveTowardsAngle(
+                _heading, _attacking ? toPlayer : _leaving, _config.planeTurnDegreesPerSecond * deltaTime);
+            Velocity = Quaternion.Euler(0f, _heading, 0f) * Vector3.forward
+                * (_config.planeSpeed * _config.CatchUp(distance));
+            Position += Velocity * deltaTime;
         }
     }
 }

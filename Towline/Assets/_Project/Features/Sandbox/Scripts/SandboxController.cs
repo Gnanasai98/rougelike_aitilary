@@ -16,14 +16,18 @@ namespace Towline.Sandbox
         [SerializeField] private CameraFollowComponent followCamera;
 
         private TargetSpawnerService _spawner;
+        private IRouteService _routes;
 
         private void Start()
         {
             _spawner = ServiceLocator.Get<TargetSpawnerService>();
+            _routes = ServiceLocator.Get<IRouteService>();
+            _routes.SetGoal(vehicle.transform.position);
         }
 
         private void Update()
         {
+            _routes.SetGoal(vehicle.transform.position);
             _spawner.Tick(Time.deltaTime, vehicle.transform.position);
         }
 
@@ -54,6 +58,7 @@ namespace Towline.Sandbox
             vehicle.ResetToStart();
             trailer.ResetBehindVehicle();
             followCamera.Snap();
+            _routes.SetGoal(vehicle.transform.position);
         }
     }
 }

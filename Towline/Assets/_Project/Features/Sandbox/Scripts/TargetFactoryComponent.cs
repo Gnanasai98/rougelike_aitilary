@@ -19,17 +19,25 @@ namespace Towline.Sandbox
         private WeaponConfig _tankGun;
         private WeaponConfig _planeGun;
         private IGroundService _ground;
+        private IRouteService _routes;
 
-        public void Bind(SandboxConfig config, WeaponConfig tankGun, WeaponConfig planeGun, IGroundService ground)
+        public void Bind(
+            SandboxConfig config, WeaponConfig tankGun, WeaponConfig planeGun, IGroundService ground, IRouteService routes)
         {
             _config = config;
             _tankGun = tankGun;
             _planeGun = planeGun;
             _ground = ground;
+            _routes = routes;
         }
 
-        public bool IsFree(Vector3 position)
+        public bool IsFree(SandboxTargetType type, Vector3 position)
         {
+            if (!IsAirborne(type) && !_routes.CanReachGoal(position))
+            {
+                return false;
+            }
+
             // Props, buildings, water and other targets count; the ground itself does not.
             Vector3 center = _ground.OnGround(position, ClearRadius * 0.5f);
             return !Physics.CheckSphere(center, ClearRadius, Layers.ObstacleMask);
@@ -38,10 +46,10 @@ namespace Towline.Sandbox
         public void Create(SandboxTargetType type, Vector3 position, Action onDestroyed)
         {
             Quaternion rotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
-            bool airborne = type == SandboxTargetType.StaticAir || type == SandboxTargetType.MovingPlane;
-            if (!airborne)
+            if (!IsAirborne(type))
             {
-                position = _ground.OnGround(position);
+                // Even when no free place was found, it must not start in a river or inside a rock.
+                position = _ground.OnGround(_routes.CanReachGoal(position) ? position : _routes.NearestReachable(position));
             }
 
             TargetDummyComponent dummy = Instantiate(prefabs[(int)type], position, rotation, transform);
@@ -55,6 +63,11 @@ namespace Towline.Sandbox
             {
                 gun.Begin(_config, type == SandboxTargetType.MovingPlane ? _planeGun : _tankGun, player);
             }
+        }
+
+        private static bool IsAirborne(SandboxTargetType type)
+        {
+            return type == SandboxTargetType.StaticAir || type == SandboxTargetType.MovingPlane;
         }
 
         public void DestroyAll()

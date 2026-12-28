@@ -38,7 +38,7 @@ namespace Towline.Sandbox
             Vector3 muzzle = mount.TransformPoint(muzzleOffset);
             Vector3 toPlayer = _player.position + Vector3.up * AimHeight - muzzle;
             bool inCone = Vector3.Angle(mount.forward.WithoutHeight(), toPlayer.WithoutHeight()) < aimCone;
-            if (!_gun.Tick(Time.deltaTime, inCone && toPlayer.magnitude < _range, _camera.Sees(transform.position)))
+            if (!_gun.Tick(Time.deltaTime, inCone && toPlayer.magnitude < _range && IsClear(muzzle, toPlayer), _camera.Sees(transform.position)))
             {
                 return;
             }
@@ -47,6 +47,12 @@ namespace Towline.Sandbox
             Vector3 direction = Quaternion.Euler(spread.x, spread.y, 0f) * toPlayer.normalized;
             ServiceLocator.Get<IProjectilePool>().Spawn(muzzle, direction, _weapon);
             ServiceLocator.Get<IEffects>().Muzzle(muzzle, direction, _weapon.projectileScale, _weapon.tracerColor);
+        }
+
+        /// <summary>A tank does not waste shells on the house between it and the player.</summary>
+        private bool IsClear(Vector3 muzzle, Vector3 toPlayer)
+        {
+            return aircraft || TankProbe.HasClearShot(muzzle, muzzle + toPlayer);
         }
     }
 }
