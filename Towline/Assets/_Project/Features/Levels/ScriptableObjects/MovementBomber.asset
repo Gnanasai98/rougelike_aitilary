@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8086a01e823497f4eb924d18070376c5, type: 3}
+  m_Name: MovementBomber
+  m_EditorClassIdentifier: 
+  staticGround: 3
+  movingTanks: 2
+  staticAir: 2
+  movingPlanes: 2
+  respawnSeconds: 3
+  minimumSpawnRadius: 24
+  maximumSpawnRadius: 58
+  arenaHalfSize: 98
+  maximumTargets: 40
+  airHeight: 13
+  planeSpeed: 11
+  planeTurnDegreesPerSecond: 70
+  planeTurnBackDistance: 26
+  tankSpeed: 2.2
+  tankStopDistance: 13
+  catchUpDistance: 45
+  catchUpMultiplier: 2.5
+  tankFireRange: 30
+  planeFireRange: 34
+  planeBurst: 4
+  planeSecondsBetweenBursts: 2.6

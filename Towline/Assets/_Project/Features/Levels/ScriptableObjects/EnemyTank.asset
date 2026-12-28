@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd4835a315b8ac84083af3a5ca3ed7f5, type: 3}
+  m_Name: EnemyTank
+  m_EditorClassIdentifier: 
+  kind: 3
+  prefab: {fileID: 1565366806065422654, guid: 076d52e39ef159841b40071f31c96812, type: 3}
+  health: 700
+  movement: {fileID: 11400000, guid: 69b3cc43a31291547873474375c6df7c, type: 2}
+  gun: {fileID: 11400000, guid: 70b066912c177bd4eb6ac8b000df682e, type: 2}
+  warningSeconds: 4
+  airborne: 0
