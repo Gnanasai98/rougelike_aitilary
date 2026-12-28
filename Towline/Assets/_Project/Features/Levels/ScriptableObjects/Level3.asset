@@ -1,0 +1,88 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f938cdb1999ecb9488325cf59ff366b9, type: 3}
+  m_Name: Level3
+  m_EditorClassIdentifier: 
+  title: COMMITMENT
+  goal: The bastion hits harder, but has only one way out.
+  waves:
+  - hint: Both ends of the bridge
+    spawns:
+    - kind: 1
+      count: 2
+      side: 1
+      delay: 0
+      spacing: 6
+    - kind: 3
+      count: 1
+      side: 0
+      delay: 3
+      spacing: 0
+  - hint: Many planes now, tanks later
+    spawns:
+    - kind: 0
+      count: 2
+      side: 3
+      delay: 0
+      spacing: 4
+    - kind: 1
+      count: 3
+      side: 1
+      delay: 3
+      spacing: 5
+    - kind: 3
+      count: 1
+      side: 2
+      delay: 18
+      spacing: 0
+    - kind: 3
+      count: 1
+      side: 0
+      delay: 22
+      spacing: 0
+  - hint: A heavy tank pushes along the bridge
+    spawns:
+    - kind: 2
+      count: 2
+      side: 3
+      delay: 0
+      spacing: 7
+    - kind: 5
+      count: 1
+      side: 0
+      delay: 2
+      spacing: 0
+  - hint: 'Bomber: plant only while its bay is open, then get out of the red rings'
+    spawns:
+    - kind: 7
+      count: 1
+      side: 0
+      delay: 0
+      spacing: 0
+    - kind: 1
+      count: 2
+      side: 1
+      delay: 8
+      spacing: 9
+    - kind: 3
+      count: 1
+      side: 2
+      delay: 12
+      spacing: 0
+    - kind: 3
+      count: 1
+      side: 0
+      delay: 26
+      spacing: 0
+  rewards: 0300000004000000
+  secondsBeforeFirstWave: 3.5
+  secondsBetweenWaves: 6

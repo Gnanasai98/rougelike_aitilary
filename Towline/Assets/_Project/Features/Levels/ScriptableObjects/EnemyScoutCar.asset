@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd4835a315b8ac84083af3a5ca3ed7f5, type: 3}
+  m_Name: EnemyScoutCar
+  m_EditorClassIdentifier: 
+  kind: 6
+  prefab: {fileID: 3205079641787622911, guid: 925a8452cbcbf3b418191136013d06fb, type: 3}
+  health: 300
+  movement: {fileID: 11400000, guid: 493548e6e37cf9f41864486a952089ab, type: 2}
+  gun: {fileID: 11400000, guid: 9f025872c144f8b4cac87e3ac79b2429, type: 2}
+  warningSeconds: 4
+  airborne: 0

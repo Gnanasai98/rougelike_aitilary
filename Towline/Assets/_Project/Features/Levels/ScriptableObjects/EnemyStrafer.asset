@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd4835a315b8ac84083af3a5ca3ed7f5, type: 3}
+  m_Name: EnemyStrafer
+  m_EditorClassIdentifier: 
+  kind: 2
+  prefab: {fileID: 6222824790711352261, guid: afee4607eb5657d4e965085a76ff018d, type: 3}
+  health: 260
+  movement: {fileID: 11400000, guid: b019f0382c816304a8400721fc7e2e96, type: 2}
+  gun: {fileID: 11400000, guid: 666025edcb5ad4b4788c3c5d79d3eae6, type: 2}
+  warningSeconds: 1
+  airborne: 1

@@ -8,4 +8,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/Sandbox.unity
     guid: d2510b614e80c464aa1be763e37c861d
+  - enabled: 1
+    path: Assets/_Project/Scenes/Levels.unity
+    guid: 2082e759aeedfb944887b0de4538692b
   m_configObjects: {}

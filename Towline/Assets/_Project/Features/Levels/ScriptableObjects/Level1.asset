@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f938cdb1999ecb9488325cf59ff366b9, type: 3}
+  m_Name: Level1
+  m_EditorClassIdentifier: 
+  title: PLANT AND LEARN
+  goal: Stop to plant the gun. Move before the tanks hit you.
+  waves:
+  - hint: 'Slow planes: stop, plant, shoot them down'
+    spawns:
+    - kind: 0
+      count: 3
+      side: 0
+      delay: 0
+      spacing: 5
+  - hint: 'A tank from the left: do not stand still for long'
+    spawns:
+    - kind: 1
+      count: 2
+      side: 1
+      delay: 0
+      spacing: 6
+    - kind: 3
+      count: 1
+      side: 3
+      delay: 3
+      spacing: 0
+  - hint: Tanks from both sides
+    spawns:
+    - kind: 1
+      count: 1
+      side: 0
+      delay: 0
+      spacing: 0
+    - kind: 1
+      count: 1
+      side: 2
+      delay: 4
+      spacing: 0
+    - kind: 3
+      count: 1
+      side: 3
+      delay: 2
+      spacing: 0
+    - kind: 3
+      count: 1
+      side: 1
+      delay: 8
+      spacing: 0
+  rewards: 00000000
+  secondsBeforeFirstWave: 3.5
+  secondsBetweenWaves: 6

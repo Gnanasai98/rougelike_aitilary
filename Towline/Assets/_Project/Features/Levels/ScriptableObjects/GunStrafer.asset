@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5977f1b4b8fdd9741aaaa3ad307f5d3a, type: 3}
+  m_Name: GunStrafer
+  m_EditorClassIdentifier: 
+  damage: 1.2
+  shotsPerSecond: 11
+  projectileSpeed: 48
+  range: 52
+  fixedSpreadDegrees: 3.2
+  usesAccuracySystem: 0
+  turnDegreesPerSecond: 220
+  minPitch: -8
+  maxPitch: 85
+  projectileScale: 0.9
+  recoilDistance: 0.3
+  tracerColor: {r: 1, g: 0.2, b: 0.14, a: 1}
+  firedByEnemy: 1
