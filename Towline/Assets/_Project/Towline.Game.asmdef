@@ -1,0 +1,6 @@
+{
+    "name": "Towline.Game",
+    "rootNamespace": "Towline",
+    "references": ["UnityEngine.UI"],
+    "autoReferenced": true
+}

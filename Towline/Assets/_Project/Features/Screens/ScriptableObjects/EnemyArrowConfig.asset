@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8333d8d4e2397274f88eb33f8d2249cb, type: 3}
+  m_Name: EnemyArrowConfig
+  m_EditorClassIdentifier: 
+  farDistance: 80
+  nearDistance: 20
+  farDegrees: 34
+  nearDegrees: 125
+  farArm: 40
+  nearArm: 58
+  farThickness: 8
+  nearThickness: 14
+  farAlpha: 0.8
+  sideGap: 14
+  topGap: 92
+  bottomGap: 66
+  cornerSharpness: 8
