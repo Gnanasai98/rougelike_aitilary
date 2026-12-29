@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Level2
   m_EditorClassIdentifier: 
   title: FLANKS
-  goal: The ridge hides one side. Watch both.
+  goal: The long wood hides one side. Watch both.
   hasBoss: 0
   waves:
   - hint: Planes, one after another
@@ -28,7 +28,7 @@ MonoBehaviour:
       side: 3
       delay: 4
       spacing: 4
-  - hint: Two tanks behind the ridge
+  - hint: Two tanks behind the wood
     spawns:
     - kind: 1
       count: 3
@@ -107,10 +107,12 @@ MonoBehaviour:
       delay: 10
       spacing: 4
   enemyHealth: 1.4
-  enemyDamage: 1.4
-  lastWaveHealth: 2.1
-  lastWaveDamage: 2.7
-  recommendedSteps: 24
+  enemyDamage: 1.5
+  lastWaveHealth: 2.2
+  lastWaveDamage: 3
+  recommendedSteps: 28
+  healthPerMissingStep: 0.08
+  damagePerMissingStep: 0.15
   enemyCoins: 1.7
   winCoins: 220
   winDiamonds: 6

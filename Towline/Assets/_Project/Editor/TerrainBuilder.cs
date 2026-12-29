@@ -99,7 +99,7 @@ namespace Towline.EditorTools
         };
 
         /// <summary>Which sides each road piece opens to before turning: north, east, south, west.</summary>
-        private static readonly (string piece, bool[] open)[] Roads =
+        internal static readonly (string piece, bool[] open)[] Roads =
         {
             ("Road_Cross", new[] { true, true, true, true }),
             ("Road_Tee", new[] { true, false, true, true }),

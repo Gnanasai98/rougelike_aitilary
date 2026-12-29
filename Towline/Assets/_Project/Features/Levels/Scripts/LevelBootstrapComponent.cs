@@ -2,6 +2,7 @@ using Towline.Accuracy;
 using Towline.Combat;
 using Towline.Core;
 using Towline.Deployment;
+using Towline.Persistence;
 using Towline.Settings;
 using Towline.Suspension;
 using Towline.Towing;
@@ -19,6 +20,7 @@ namespace Towline.Levels
     {
         private const float PlantingThump = 1.6f;
 
+        [SerializeField] private PersistenceManagerComponent persistence;
         [SerializeField] private LevelConfig[] levels;
         [SerializeField] private LevelUpgradeConfig[] upgrades;
         [SerializeField] private VehicleConfig vehicleConfig;
@@ -42,8 +44,8 @@ namespace Towline.Levels
             Physics.IgnoreLayerCollision(Layers.Player, Layers.Ground);
             ServiceLocator.Clear();
 
-            LevelProgressService progress = new LevelProgressService(Load, PlayerPrefs.SetInt);
-            LevelWalletService wallet = new LevelWalletService(Load, PlayerPrefs.SetInt);
+            LevelProgressService progress = new LevelProgressService(persistence.Load, persistence.Store);
+            LevelWalletService wallet = new LevelWalletService(persistence.Load, persistence.Store);
             LevelUnitConfigs originals = new LevelUnitConfigs(
                 vehicleConfig, accuracyConfig, deploymentConfig, antiAirConfig, cannonConfig);
             LevelUpgradeService upgraded = new LevelUpgradeService(upgrades, progress, originals);
@@ -56,10 +58,11 @@ namespace Towline.Levels
             ServiceLocator.Register(new LevelShopService(upgrades, progress, wallet));
             ServiceLocator.Register(run);
             ServiceLocator.Register(stats);
+            ServiceLocator.Register(new CoinMeterService());
             LevelFlowService flow = new LevelFlowService(levels, run, stats, progress, wallet);
             ServiceLocator.Register(flow);
-            progress.Changed += PlayerPrefs.Save;
-            flow.StateChanged += _ => PlayerPrefs.Save();
+            progress.Changed += persistence.Save;
+            flow.StateChanged += _ => persistence.Save();
 
             GameSettingsService settings = new GameSettingsService();
             VehicleService vehicle = new VehicleService(unit.Vehicle);
@@ -96,11 +99,6 @@ namespace Towline.Levels
                     trailerSuspension.Drop(PlantingThump);
                 }
             };
-        }
-
-        private static int Load(string key)
-        {
-            return PlayerPrefs.GetInt(key, 0);
         }
     }
 }

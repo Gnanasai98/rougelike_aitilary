@@ -1,11 +1,15 @@
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Towline.Accuracy;
 using Towline.Combat;
 using Towline.Deployment;
 using Towline.Levels;
+using Towline.Persistence;
 using Towline.Vehicle;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Towline.Tests
 {
@@ -51,6 +55,18 @@ namespace Towline.Tests
         }
 
         [Test]
+        public void MissingUpgradesMakeTheLastWavesStrongerButNotTheFirst()
+        {
+            LevelConfig level = Level();
+            level.recommendedSteps = 10;
+            int last = level.waves.Length;
+            Assert.AreEqual(level.DamageInWave(1, 10), level.DamageInWave(1, 0));
+            Assert.Greater(level.DamageInWave(last, 4), level.DamageInWave(last, 8));
+            Assert.Greater(level.HealthInWave(last, 8), level.HealthInWave(last, 10));
+            Assert.AreEqual(level.HealthInWave(last, 10), level.HealthInWave(last, 30));
+        }
+
+        [Test]
         public void BeatingEveryWaveWinsAndOpensTheNextLevel()
         {
             Assert.IsFalse(_progress.IsOpen(1));
@@ -60,6 +76,81 @@ namespace Towline.Tests
             Assert.AreEqual(4, _flow.Result.Kills);
             Assert.IsTrue(_flow.Result.IsNewBest);
             Assert.IsTrue(_flow.HasNext);
+        }
+
+        [Test]
+        public void ALevelOpensOnlyAfterTheOneBeforeAndItsLockFallsOnce()
+        {
+            _flow.Play(1);
+            Assert.AreEqual(LevelState.Home, _flow.State);
+            Assert.IsFalse(_progress.TryCelebrateOpening(1));
+            Win(0);
+            Assert.IsTrue(_progress.TryCelebrateOpening(1));
+            Assert.IsFalse(_progress.TryCelebrateOpening(1));
+            Assert.IsFalse(_progress.TryCelebrateOpening(0));
+        }
+
+        [Test]
+        public void CoinMeterRepairsOnlyWhenFullAndNeededAndKeepsTheRest()
+        {
+            CoinMeterService meter = new CoinMeterService();
+            int used = 0;
+            meter.Used += () => used++;
+            meter.Begin(30);
+            meter.Add(20);
+            Assert.IsFalse(meter.TryUse(0.5f));
+            meter.Add(16);
+            Assert.AreEqual(1f, meter.Fraction);
+            Assert.IsFalse(meter.TryUse(1f));
+            Assert.IsFalse(meter.TryUse(0f));
+            Assert.IsTrue(meter.TryUse(0.5f));
+            Assert.AreEqual(0.2f, meter.Fraction, 0.001f);
+            Assert.AreEqual(1, used);
+        }
+
+        [Test]
+        public void OutlineKnowsBaysIslandsAndMargins()
+        {
+            LevelLoop shape = new LevelLoop(new Vector2(0f, 0f), new Vector2(40f, 0f), new Vector2(40f, 40f),
+                new Vector2(20f, 40f), new Vector2(20f, 20f), new Vector2(0f, 20f));
+            LevelLoop island = new LevelLoop(new Vector2(25f, 5f), new Vector2(35f, 5f), new Vector2(35f, 15f), new Vector2(25f, 15f));
+            LevelOutlineService outline = new LevelOutlineService(new[] { shape }, new[] { island });
+            Assert.IsTrue(outline.Contains(new Vector3(10f, 0f, 10f), 3f));
+            Assert.IsTrue(outline.Contains(new Vector3(30f, 0f, 30f)));
+            Assert.IsFalse(outline.Contains(new Vector3(10f, 0f, 30f)));
+            Assert.IsFalse(outline.Contains(new Vector3(30f, 0f, 10f)));
+            Assert.IsFalse(outline.Contains(new Vector3(1f, 0f, 10f), 3f));
+            foreach (Vector3 place in new[] { new Vector3(-50f, 0f, 10f), new Vector3(29f, 0f, 11f), new Vector3(12f, 0f, 60f) })
+            {
+                Assert.IsTrue(outline.Contains(outline.Nearest(place, 3f), 2.9f), $"{place}");
+            }
+        }
+
+        [Test]
+        public void SaveFileKeepsNumbersForgetsThemOnResetAndSurvivesDamage()
+        {
+            string path = Path.Combine(Path.GetTempPath(), "towline-rule-test.json");
+            File.Delete(path);
+            SaveFileService file = new SaveFileService(path);
+            Assert.IsFalse(file.Existed);
+            file.Store("levels.reached", 2);
+            Assert.IsTrue(file.HasChanges);
+            file.Write();
+            file.Store("levels.wallet.0", 50);
+            file.Write();
+            Assert.AreEqual(2, new SaveFileService(path).Load("levels.reached"));
+            Assert.AreEqual(50, new SaveFileService(path).Load("levels.wallet.0"));
+            new SaveFileService(path).Reset();
+            file = new SaveFileService(path);
+            Assert.IsTrue(file.Existed);
+            Assert.AreEqual(0, file.Load("levels.reached"));
+
+            File.WriteAllText(path, "{ half a fi");
+            LogAssert.Expect(LogType.Warning, new Regex("cannot be read"));
+            Assert.AreEqual(0, new SaveFileService(path).Load("levels.reached"));
+            Assert.IsTrue(File.Exists(path + ".broken"));
+            File.Delete(path);
+            File.Delete(path + ".broken");
         }
 
         [Test]
@@ -216,7 +307,7 @@ namespace Towline.Tests
         }
 
         [Test]
-        public void BomberDropsEveryTwelveSecondsAndOnlyOpensItsBayForTheRun()
+        public void BomberDropsOnScheduleAndOnlyOpensItsBayForTheRun()
         {
             BomberConfig config = ScriptableObject.CreateInstance<BomberConfig>();
             BomberMovementService bomber = new BomberMovementService(new Vector3(0f, 15f, 72f), 180f, config);
@@ -241,7 +332,7 @@ namespace Towline.Tests
             Assert.GreaterOrEqual(drops.Count, 4);
             for (int i = 1; i < drops.Count; i++)
             {
-                Assert.AreEqual(12f, drops[i] - drops[i - 1], 0.05f);
+                Assert.AreEqual(config.secondsBetweenDrops, drops[i] - drops[i - 1], 0.05f);
                 Assert.AreEqual(config.warningSeconds, drops[i] - locks[i], 0.05f);
             }
 

@@ -32,11 +32,12 @@ namespace Towline.Levels
 
         /// <summary>Makes the enemies that arrive from now on as strong as this wave asks for.</summary>
         /// <param name="wave">Starting at 1.</param>
-        public void Prepare(LevelConfig level, int wave)
+        /// <param name="steps">Upgrade steps the player owns.</param>
+        public void Prepare(LevelConfig level, int wave, int steps)
         {
             ForgetGuns();
-            _healthFactor = level.HealthInWave(wave);
-            float damage = level.DamageInWave(wave);
+            _healthFactor = level.HealthInWave(wave, steps);
+            float damage = level.DamageInWave(wave, steps);
             foreach (LevelEnemyConfig enemy in enemies)
             {
                 WeaponConfig gun = Instantiate(enemy.gun);

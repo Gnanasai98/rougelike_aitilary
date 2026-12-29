@@ -48,6 +48,7 @@ namespace Towline.EditorTools
             Button home = UiKit.Button(screen, "Home", UiKit.BottomLeft, new Vector2(40f, 14f), new Vector2(260f, 80f), "LEVELS", 28);
             Button play = UiKit.Button(screen, "Play", UiKit.BottomRight, new Vector2(-40f, 14f), new Vector2(380f, 80f),
                 "PLAY", 32, "Button_Gold");
+            LevelMotionBuilder.Shine(play);
             BuilderAssets.Wire(screen.gameObject.AddComponent<LevelUpgradeScreenComponent>(),
                 "tabs", tabs.ToArray(), "chosenTab", BuilderAssets.UiSprite("Button_Gold", 30f),
                 "otherTab", BuilderAssets.UiSprite("Button_Paper", 30f), "badges", badges.ToArray(),
@@ -56,19 +57,22 @@ namespace Towline.EditorTools
         }
 
         /// <summary>Coins and diamonds next to each other.</summary>
-        public static void Wallet(Transform parent, Vector2 anchor, Vector2 position)
+        public static RectTransform Wallet(Transform parent, Vector2 anchor, Vector2 position)
         {
             RectTransform wallet = UiKit.Panel(parent, "Wallet", anchor, position, new Vector2(270f, 56f));
             Text coins = Money(wallet, "Icon_Coin", 14f, 86f);
             Text diamonds = Money(wallet, "Icon_Diamond", 154f, 62f);
             BuilderAssets.Wire(wallet.gameObject.AddComponent<LevelWalletComponent>(), "amounts", new Object[] { coins, diamonds });
+            return wallet;
         }
 
-        public static void OpenButton(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, int fontSize)
+        public static Button OpenButton(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, int fontSize)
         {
             Button button = UiKit.Button(parent, "Upgrades", anchor, position, size, "UPGRADES", fontSize, "Button_Green");
             (GameObject badge, Text count) = Badge(button.transform);
+            LevelMotionBuilder.Idle((RectTransform)badge.transform, 0f, 0.14f, 0f, 1.1f);
             BuilderAssets.Wire(button.gameObject.AddComponent<LevelUpgradeButtonComponent>(), "badge", badge, "badgeText", count);
+            return button;
         }
 
         private static Text Money(Transform wallet, string icon, float x, float width)
@@ -121,7 +125,8 @@ namespace Towline.EditorTools
                 TextAnchor.MiddleCenter, "", true);
             LevelUpgradeCardComponent component = card.gameObject.AddComponent<LevelUpgradeCardComponent>();
             BuilderAssets.Wire(component, "picture", picture, "titleText", title, "descriptionText", description, "valueText", value,
-                "steps", steps, "buyButton", buy, "priceText", price, "currencyIcons", icons);
+                "steps", steps, "buyButton", buy, "priceText", price, "currencyIcons", icons,
+                "sparkle", LevelMotionBuilder.Confetti(card, UiKit.Top, new Vector2(0f, -95f), 520f));
             return component;
         }
     }

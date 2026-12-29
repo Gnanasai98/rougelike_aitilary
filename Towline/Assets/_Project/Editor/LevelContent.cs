@@ -14,7 +14,7 @@ namespace Towline.EditorTools
             return new Object[]
             {
                 Level("Level1", "PLANT AND LEARN", "Stop to plant the gun. Move before the tanks hit you.",
-                    new Vector2(1f, 1.4f), new Vector2(1f, 1.9f), 1.3f, 8, 120, 4, false,
+                    new Vector2(1f, 1.4f), new Vector2(1f, 1.9f), new Vector2(0.11f, 0.2f), 1.3f, 10, 120, 4, false,
                     Wave("Slow planes: stop, plant, shoot them down",
                         Group(LevelEnemyKind.SlowPlane, 3, LevelSide.North, 0f, 4f)),
                     Wave("A tank from the left: do not stand still for long",
@@ -34,12 +34,12 @@ namespace Towline.EditorTools
                         Group(LevelEnemyKind.Strafer, 1, LevelSide.East, 6f, 0f),
                         Group(LevelEnemyKind.Tank, 2, LevelSide.West, 0f, 5f),
                         Group(LevelEnemyKind.Tank, 2, LevelSide.East, 3f, 5f))),
-                Level("Level2", "FLANKS", "The ridge hides one side. Watch both.",
-                    new Vector2(1.4f, 2.1f), new Vector2(1.4f, 2.7f), 1.7f, 24, 220, 6, false,
+                Level("Level2", "FLANKS", "The long wood hides one side. Watch both.",
+                    new Vector2(1.4f, 2.2f), new Vector2(1.5f, 3f), new Vector2(0.08f, 0.15f), 1.7f, 28, 220, 6, false,
                     Wave("Planes, one after another",
                         Group(LevelEnemyKind.SlowPlane, 2, LevelSide.North, 0f, 4f),
                         Group(LevelEnemyKind.Fighter, 3, LevelSide.West, 4f, 4f)),
-                    Wave("Two tanks behind the ridge",
+                    Wave("Two tanks behind the wood",
                         Group(LevelEnemyKind.Fighter, 3, LevelSide.West, 0f, 5f),
                         Group(LevelEnemyKind.Tank, 2, LevelSide.East, 1f, 4f)),
                     Wave("Both flanks at once, and fast scout cars on the road",
@@ -58,7 +58,7 @@ namespace Towline.EditorTools
                         Group(LevelEnemyKind.GunTank, 2, LevelSide.East, 4f, 5f),
                         Group(LevelEnemyKind.ScoutCar, 2, LevelSide.South, 10f, 4f))),
                 Level("Level3", "THE BOMBER", "Two bridges, and a bomber that only opens up to strike.",
-                    new Vector2(2.2f, 3.1f), new Vector2(2f, 3.2f), 2.6f, 42, 500, 15, true,
+                    new Vector2(2.3f, 3.4f), new Vector2(2.2f, 3.8f), new Vector2(0.07f, 0.13f), 2.6f, 46, 500, 15, true,
                     Wave("Both ends of the bridge",
                         Group(LevelEnemyKind.Fighter, 3, LevelSide.East, 0f, 5f),
                         Group(LevelEnemyKind.Tank, 1, LevelSide.North, 1f, 0f),
@@ -83,8 +83,9 @@ namespace Towline.EditorTools
 
         /// <param name="health">In the first and in the last wave.</param>
         /// <param name="damage">In the first and in the last wave.</param>
+        /// <param name="missing">What each missing upgrade step adds to armour and damage in the last wave.</param>
         private static LevelConfig Level(string name, string title, string goal, Vector2 health, Vector2 damage,
-            float money, int steps, int coins, int diamonds, bool boss, params LevelWaveConfig[] waves)
+            Vector2 missing, float money, int steps, int coins, int diamonds, bool boss, params LevelWaveConfig[] waves)
         {
             return BuilderAssets.Config<LevelConfig>("Levels", name, level =>
             {
@@ -96,6 +97,8 @@ namespace Towline.EditorTools
                 level.enemyDamage = damage.x;
                 level.lastWaveDamage = damage.y;
                 level.recommendedSteps = steps;
+                level.healthPerMissingStep = missing.x;
+                level.damagePerMissingStep = missing.y;
                 level.winCoins = coins;
                 level.winDiamonds = diamonds;
                 level.hasBoss = boss;

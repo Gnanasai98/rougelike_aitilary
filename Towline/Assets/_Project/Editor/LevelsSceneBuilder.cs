@@ -6,6 +6,7 @@ using Towline.Core;
 using Towline.Deployment;
 using Towline.Flow;
 using Towline.Levels;
+using Towline.Persistence;
 using Towline.Sandbox;
 using Towline.Suspension;
 using Towline.Towing;
@@ -40,8 +41,7 @@ namespace Towline.EditorTools
             Scene scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             Object.DestroyImmediate(Root(scene, "World"));
             LevelPieces.Forget();
-            LevelAreaComponent[] areas = LevelAreaBuilder.Build(out Object[] lookouts);
-            Connect(scene, areas, lookouts);
+            Connect(scene, LevelAreaBuilder.Build(CameraYaw));
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuild();
@@ -70,7 +70,7 @@ namespace Towline.EditorTools
             }
         }
 
-        private static void Connect(Scene scene, LevelAreaComponent[] areas, Object[] lookouts)
+        private static void Connect(Scene scene, LevelAreaComponent[] areas)
         {
             GameObject unit = Root(scene, "PlayerUnit");
             VehicleComponent vehicle = unit.GetComponentInChildren<VehicleComponent>();
@@ -98,16 +98,17 @@ namespace Towline.EditorTools
                 "player", vehicle.transform);
 
             LevelControllerComponent controller = systems.AddComponent<LevelControllerComponent>();
-            BuilderAssets.Wire(controller, "areas", areas.Cast<Object>().ToArray(), "lookouts", lookouts, "enemies", enemies,
+            BuilderAssets.Wire(controller, "areas", areas.Cast<Object>().ToArray(), "enemies", enemies,
                 "pickups", pickups, "vehicle", vehicle, "trailer", trailer, "unit", armour, "antiAirGun", antiAir, "followCamera", followCamera);
             Bootstrap(systems, vehicle.gameObject, trailer.gameObject);
             Paint(unit);
-            LevelScreensBuilder.Build(Root(scene, "HUD").transform, armour, controller, enemies);
+            LevelScreensBuilder.Build(Root(scene, "HUD").transform, armour, controller, enemies, pickups);
         }
 
         private static void Bootstrap(GameObject systems, GameObject vehicle, GameObject trailer)
         {
             BuilderAssets.Wire(systems.AddComponent<LevelBootstrapComponent>(),
+                "persistence", systems.AddComponent<PersistenceManagerComponent>(),
                 "levels", LevelContent.Build(),
                 "upgrades", LevelUpgradeContent.Build(),
                 "vehicleConfig", BuilderAssets.Config<VehicleConfig>("Vehicle", "VehicleConfig"),
