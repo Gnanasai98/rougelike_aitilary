@@ -110,7 +110,9 @@ MonoBehaviour:
   enemyDamage: 1.5
   lastWaveHealth: 2.2
   lastWaveDamage: 3
-  recommendedSteps: 24
+  recommendedSteps: 28
+  healthPerMissingStep: 0.08
+  damagePerMissingStep: 0.15
   enemyCoins: 1.7
   winCoins: 220
   winDiamonds: 6

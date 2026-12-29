@@ -12,15 +12,15 @@ namespace Towline.Levels
         public float turnDegreesPerSecond = 60f;
 
         [Header("Bomb run")]
-        public float secondsBetweenDrops = 12f;
+        public float secondsBetweenDrops = 11f;
         [Tooltip("The bay opens this long before the bombs fall.")]
         public float openSecondsBefore = 4.5f;
         public float openSecondsAfter = 1.5f;
         [Tooltip("The place it will hit is fixed, and shown on the ground, this long before the bombs fall.")]
-        public float warningSeconds = 3.4f;
+        public float warningSeconds = 3f;
 
         [Header("Bombs")]
-        public int bombs = 3;
+        public int bombs = 4;
         public float bombSpacing = 5f;
         public float fallSeconds = 1.2f;
         public float blastRadius = 4f;
@@ -28,8 +28,8 @@ namespace Towline.Levels
 
         [Header("Second half of the fight")]
         [Tooltip("Below this share of its health it bombs more often and with more bombs.")]
-        [Range(0f, 1f)] public float furiousBelow = 0.5f;
-        public int furiousBombs = 5;
-        public float furiousSecondsBetweenDrops = 10f;
+        [Range(0f, 1f)] public float furiousBelow = 0.6f;
+        public int furiousBombs = 7;
+        public float furiousSecondsBetweenDrops = 8.5f;
     }
 }

@@ -55,6 +55,18 @@ namespace Towline.Tests
         }
 
         [Test]
+        public void MissingUpgradesMakeTheLastWavesStrongerButNotTheFirst()
+        {
+            LevelConfig level = Level();
+            level.recommendedSteps = 10;
+            int last = level.waves.Length;
+            Assert.AreEqual(level.DamageInWave(1, 10), level.DamageInWave(1, 0));
+            Assert.Greater(level.DamageInWave(last, 4), level.DamageInWave(last, 8));
+            Assert.Greater(level.HealthInWave(last, 8), level.HealthInWave(last, 10));
+            Assert.AreEqual(level.HealthInWave(last, 10), level.HealthInWave(last, 30));
+        }
+
+        [Test]
         public void BeatingEveryWaveWinsAndOpensTheNextLevel()
         {
             Assert.IsFalse(_progress.IsOpen(1));
@@ -295,7 +307,7 @@ namespace Towline.Tests
         }
 
         [Test]
-        public void BomberDropsEveryTwelveSecondsAndOnlyOpensItsBayForTheRun()
+        public void BomberDropsOnScheduleAndOnlyOpensItsBayForTheRun()
         {
             BomberConfig config = ScriptableObject.CreateInstance<BomberConfig>();
             BomberMovementService bomber = new BomberMovementService(new Vector3(0f, 15f, 72f), 180f, config);
@@ -320,7 +332,7 @@ namespace Towline.Tests
             Assert.GreaterOrEqual(drops.Count, 4);
             for (int i = 1; i < drops.Count; i++)
             {
-                Assert.AreEqual(12f, drops[i] - drops[i - 1], 0.05f);
+                Assert.AreEqual(config.secondsBetweenDrops, drops[i] - drops[i - 1], 0.05f);
                 Assert.AreEqual(config.warningSeconds, drops[i] - locks[i], 0.05f);
             }
 

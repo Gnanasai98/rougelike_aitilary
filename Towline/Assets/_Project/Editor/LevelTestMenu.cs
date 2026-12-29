@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Towline.Persistence;
 using UnityEditor;
 using UnityEditor.TestTools.TestRunner.Api;
@@ -7,7 +8,7 @@ using UnityEngine;
 
 namespace Towline.EditorTools
 {
-    /// <summary>Lets the simple automatic player play the levels, to tune them. Writes to Logs/TowlineLevels.txt.</summary>
+    /// <summary>Lets the automatic players, an ordinary and a strong one, play the levels, to tune them. Writes to Logs/TowlineLevels.txt.</summary>
     public static class LevelTestMenu
     {
         [MenuItem("Towline/Play The Levels Automatically")]
@@ -21,7 +22,7 @@ namespace Towline.EditorTools
         private static void RunFailed()
         {
             string[] failed = File.ReadLines("Logs/TowlineTests.txt").Where(line => line.StartsWith("Failed "))
-                .Select(line => line.Split(' ', '(')[1]).Distinct().ToArray();
+                .Select(line => Regex.Escape(line.Split(' ')[1])).Distinct().ToArray();
             if (failed.Length > 0)
             {
                 Run(failed);

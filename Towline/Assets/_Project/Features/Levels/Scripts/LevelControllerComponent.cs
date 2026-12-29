@@ -113,7 +113,7 @@ namespace Towline.Levels
 
         private void OnWaveStarted(int wave)
         {
-            enemies.Prepare(_run.Level, wave);
+            enemies.Prepare(_run.Level, wave, ServiceLocator.Get<LevelShopService>().StepsOwned);
             HideTreasure();
         }
 

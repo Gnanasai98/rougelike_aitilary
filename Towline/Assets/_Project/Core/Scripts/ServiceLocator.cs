@@ -25,6 +25,12 @@ namespace Towline.Core
                 $"{typeof(T).Name} is not registered. Is there a SandboxBootstrapComponent in the scene?");
         }
 
+        public static bool TryGet<T>(out T service) where T : class
+        {
+            service = Services.TryGetValue(typeof(T), out object found) ? (T)found : null;
+            return service != null;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void Clear()
         {

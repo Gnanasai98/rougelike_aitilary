@@ -7,13 +7,11 @@ using UnityEngine;
 namespace Towline.Tests
 {
     /// <summary>
-    /// Plays a level about as well as a beginner: plants, turns the gun roughly to the nearest enemy, drives round to
+    /// Plays a level about as well as a beginner, or as a strong player: plants, turns the gun roughly to the nearest enemy, drives round to
     /// another spot when a tank has come close or a bomb is due, and picks up money when no tank is near.
     /// </summary>
     internal sealed class LevelAutopilot
     {
-        private const float DangerDistance = 20f;
-        private const float StandSeconds = 6f;
         private const float DriveSeconds = 2.4f;
         private const float BombMargin = 5f;
         private const float SafeDistance = 34f;
@@ -21,7 +19,9 @@ namespace Towline.Tests
         private const float RoomWanted = 16f;
         private const int Ways = 12;
         /// <summary>A thumb on a stick is never exactly on the target.</summary>
-        private const float AimErrorDegrees = 4f;
+        private readonly float _aimErrorDegrees;
+        private readonly float _dangerDistance;
+        private readonly float _standSeconds;
 
         private readonly Transform _vehicle;
         private readonly WeaponComponent _gun;
@@ -34,8 +34,11 @@ namespace Towline.Tests
         private float _driving;
         private Vector3 _way;
 
-        public LevelAutopilot(Transform vehicle, WeaponComponent gun, IPlayerInputService input)
+        public LevelAutopilot(Transform vehicle, WeaponComponent gun, IPlayerInputService input, bool isStrong = false)
         {
+            _aimErrorDegrees = isStrong ? 1f : 4f;
+            _dangerDistance = isStrong ? 27f : 20f;
+            _standSeconds = isStrong ? 4f : 6f;
             _vehicle = vehicle;
             _gun = gun;
             _input = input;
@@ -62,7 +65,7 @@ namespace Towline.Tests
             {
                 Drive(OutOfLine(bombs), 0.3f);
             }
-            else if (_driving <= 0f && _standing > StandSeconds && _targets.Targets.Any(IsClose))
+            else if (_driving <= 0f && _standing > _standSeconds && _targets.Targets.Any(IsClose))
             {
                 Vector3 threat = _targets.Targets.Where(IsClose).OrderBy(item => Distance(item.Position)).First().Position;
                 Vector3 away = (_vehicle.position - threat).WithoutHeight().normalized;
@@ -121,7 +124,7 @@ namespace Towline.Tests
 
         private bool IsClose(ITarget target)
         {
-            return target.IsAlive && target.Kind == TargetKind.Ground && Distance(target.Position) < DangerDistance;
+            return target.IsAlive && target.Kind == TargetKind.Ground && Distance(target.Position) < _dangerDistance;
         }
 
         private void Aim()
@@ -139,7 +142,7 @@ namespace Towline.Tests
             float flight = Distance(target.Position) / _gun.Weapon.Config.projectileSpeed;
             Vector3 way = camera.WorldToScreenPoint(target.Position + target.Velocity * flight)
                 - camera.WorldToScreenPoint(_gun.Origin);
-            float error = (Mathf.PerlinNoise(Time.time * 1.3f, 7f) - 0.5f) * 2f * AimErrorDegrees;
+            float error = (Mathf.PerlinNoise(Time.time * 1.3f, 7f) - 0.5f) * 2f * _aimErrorDegrees;
             _input.SetTouchAim(Quaternion.Euler(0f, 0f, error) * ((Vector2)way).normalized, true);
         }
 

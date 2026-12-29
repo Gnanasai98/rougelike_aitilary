@@ -26,6 +26,8 @@ namespace Towline.Tests
     public sealed class LevelPlayTests
     {
         private const int MostTries = 14;
+        private const float StrongPlayerHurt = 0.4f;
+        private const float ExpertPlayerHurt = 0.2f;
         private const int EveryUpgradeSteps = 5;
         private const string TestFile = "towline-test.json";
         private static readonly int UpgradeCount = System.Enum.GetValues(typeof(LevelUpgrade)).Length;
@@ -358,7 +360,7 @@ namespace Towline.Tests
             MakeUnbreakable();
             _flow.Play(2);
             LevelEnemyFactoryComponent factory = Object.FindObjectOfType<LevelEnemyFactoryComponent>();
-            factory.Prepare(_run.Level, _run.WaveCount);
+            factory.Prepare(_run.Level, _run.WaveCount, 0);
             factory.Create(LevelEnemyKind.Bomber, LevelSide.North, 0, Object.FindObjectOfType<LevelAreaComponent>());
             BomberComponent bomber = factory.Boss;
             HashSet<bool> tried = new HashSet<bool>();
@@ -392,11 +394,12 @@ namespace Towline.Tests
         }
 
         /// <summary>
-        /// A simple player fights, loses, spends what it earned and tries again, from a new game to the last level.
+        /// An ordinary and a strong player each fight, lose, spend what they earned and try again, from a new game to the
+        /// last level.
         /// Every level has to take a few tries, and none may be a wall.
         /// </summary>
         [UnityTest, Timeout(3600000)]
-        public IEnumerator FightingLosingAndUpgradingLeadsThroughAllLevels()
+        public IEnumerator FightingLosingAndUpgradingLeadsThroughAllLevels([Values(false, true)] bool isStrong)
         {
             Directory.CreateDirectory("Logs/Demo");
             PersistenceManagerComponent.Open().Reset();
@@ -411,7 +414,7 @@ namespace Towline.Tests
                     count++;
                     Assert.LessOrEqual(count, MostTries, $"level {level + 1} is a wall");
                     int steps = shop.StepsOwned;
-                    yield return PlayOnce(level, count);
+                    yield return PlayOnce(level, count, isStrong ? StrongPlayerHurt : 1f);
                     LevelResult result = _flow.Result;
                     File.AppendAllText("Logs/TowlineLevels.txt",
                         $"level {level + 1} try {count}: won {result.Won}, waves {result.WavesCleared}/{result.WaveCount}, "
@@ -424,23 +427,41 @@ namespace Towline.Tests
                 tries.Add(count);
             }
 
-            File.AppendAllText("Logs/TowlineLevels.txt", $"tries: {string.Join(", ", tries)}\n");
-            Assert.That(tries[0], Is.InRange(2, 5));
-            Assert.That(tries[1], Is.InRange(2, 7));
-            Assert.That(tries[2], Is.InRange(3, 10));
+            File.AppendAllText("Logs/TowlineLevels.txt", $"{(isStrong ? "strong" : "ordinary")} player, tries: {string.Join(", ", tries)}\n");
+            Assert.That(tries[0], Is.InRange(3, 6));
+            Assert.That(tries[1], Is.InRange(3, 8));
+            Assert.That(tries[2], Is.InRange(4, 11));
         }
 
-        private IEnumerator PlayOnce(int level, int attempt)
+        /// <summary>Someone who dodges four hits out of five still needs upgrades, on every level.</summary>
+        [UnityTest, Timeout(600000)]
+        public IEnumerator NobodyWinsWithoutTheUpgradesALevelAsksFor([Values(0, 1, 2)] int level)
+        {
+            Directory.CreateDirectory("Logs/Demo");
+            int stepsBefore = level == 0 ? 0 : _flow.Levels[level - 1].recommendedSteps;
+            Remember(Enumerable.Range(0, UpgradeCount)
+                .Select(i => ("levels.steps." + i, (stepsBefore + i) / UpgradeCount)).ToArray());
+            yield return Load();
+            yield return PlayOnce(level, 0, ExpertPlayerHurt);
+            File.AppendAllText("Logs/TowlineLevels.txt", $"expert on level {level + 1} with {stepsBefore} upgrades: won "
+                + $"{_flow.Result.Won}, waves {_flow.Result.WavesCleared}, armour left {_unit.Health.Fraction:P0}\n");
+            Assert.IsFalse(_flow.Result.Won);
+        }
+
+        private IEnumerator PlayOnce(int level, int attempt, float hurt)
         {
             _flow.Play(level);
             Hurry(4f);
-            LevelAutopilot pilot = new LevelAutopilot(_vehicle, _gun, _input);
+            LevelAutopilot pilot = new LevelAutopilot(_vehicle, _gun, _input, hurt < 1f);
             int picture = 0;
             float nextPicture = 12f;
             int seen = Camera.main.cullingMask;
             while (_flow.State == LevelState.Playing && _run.SecondsPlayed < 600f)
             {
                 pilot.Tick(Time.deltaTime);
+                // Stands in for the dodging of single shells that the automatic player cannot do.
+                _unit.Health.DamageFactor *= hurt;
+
                 // Drawing nothing between two pictures makes the whole campaign several times faster.
                 bool isPicture = _run.SecondsPlayed > nextPicture;
                 Camera.main.cullingMask = isPicture ? seen : 0;

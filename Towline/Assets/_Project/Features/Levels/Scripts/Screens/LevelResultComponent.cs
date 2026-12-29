@@ -117,6 +117,12 @@ namespace Towline.Levels
                     : $"With {result.BonusCoins} coins for the win";
             }
 
+            int missing = _flow.Levels[result.Level].MissingSteps(_shop.StepsOwned);
+            if (!result.Won && missing > 0)
+            {
+                return $"Their last waves are too strong for you now. Buy {missing} more {(missing == 1 ? "upgrade" : "upgrades")} to match them.";
+            }
+
             return _shop.CountAffordable() > 0
                 ? "You keep all of it. Upgrade your unit and try again!"
                 : "You keep all of it. A little more buys the next upgrade.";

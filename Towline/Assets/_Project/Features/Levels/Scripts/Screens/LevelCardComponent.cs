@@ -116,7 +116,7 @@ namespace Towline.Levels
             bonus.SetActive(!won);
             bonusCoinsText.text = config.winCoins.ToString();
             bonusDiamondsText.text = config.winDiamonds.ToString();
-            upgradesText.text = $"UPGRADES: {steps}, GOOD WITH {config.recommendedSteps}";
+            upgradesText.text = $"UPGRADES: {steps} OF {config.recommendedSteps}";
             upgradesText.color = steps >= config.recommendedSteps ? Enough : Palette.Danger;
             if (_opening < 0f)
             {
