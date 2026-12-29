@@ -383,6 +383,8 @@ namespace Towline.Tests
             yield return new WaitForSecondsRealtime(2f);
             Assert.AreEqual(LevelState.Result, _flow.State);
             Assert.IsFalse(_flow.Result.Won);
+            yield return new WaitForSecondsRealtime(1.5f);
+            yield return Picture("result-lost");
             _flow.Replay();
             yield return null;
             Assert.AreEqual(LevelState.Playing, _flow.State);
@@ -452,7 +454,7 @@ namespace Towline.Tests
             }
 
             Camera.main.cullingMask = seen;
-            yield return new WaitForSecondsRealtime(0.6f);
+            yield return new WaitForSecondsRealtime(3f);
             ScreenCapture.CaptureScreenshot($"Logs/Demo/level{level + 1}-{attempt}-result.png");
             yield return new WaitForSecondsRealtime(0.2f);
         }
