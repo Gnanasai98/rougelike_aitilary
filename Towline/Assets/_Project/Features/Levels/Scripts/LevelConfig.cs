@@ -24,6 +24,8 @@ namespace Towline.Levels
         [Header("Money")]
         [Tooltip("Multiplies the coins every enemy leaves behind.")]
         public float enemyCoins = 1f;
+        [Tooltip("Coins that fill the meter which repairs armour, before the factor above.")]
+        public float coinsForRepair = 60f;
 
         [Header("Bonus for the first win. Later wins pay a quarter of the coins.")]
         public int winCoins = 100;
@@ -45,6 +47,9 @@ namespace Towline.Levels
         {
             return Mathf.Lerp(enemyDamage, lastWaveDamage, Progress(wave));
         }
+
+        /// <summary>How many coins fill the meter which repairs armour.</summary>
+        public int CoinMeterSize => Mathf.RoundToInt(coinsForRepair * enemyCoins);
 
         private float Progress(int wave)
         {

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using Towline.Accuracy;
 using Towline.Combat;
 using Towline.Core;
@@ -16,14 +17,13 @@ namespace Towline.Levels
     {
         private const float WreckSeconds = 1.3f;
         private const float WreckTimeScale = 0.35f;
-        private const int CoinPiles = 6;
-        private const int CoinsPerPile = 8;
-        private const float ClosestTreasure = 18f;
-        private const float FurthestTreasure = 34f;
+        private const int CoinPiles = 5;
+        private const int CoinsPerPile = 6;
+        private const int CoinsPerRiskyZone = 10;
+        private const int CoinsPerTreasure = 8;
 
         [Tooltip("In the order of the levels.")]
         [SerializeField] private LevelAreaComponent[] areas;
-        [SerializeField] private LookoutComponent[] lookouts;
         [SerializeField] private LevelEnemyFactoryComponent enemies;
         [SerializeField] private LevelPickupsComponent pickups;
         [SerializeField] private VehicleComponent vehicle;
@@ -40,9 +40,11 @@ namespace Towline.Levels
         private IAccuracyService _accuracy;
         private LevelAreaComponent _area;
         private LevelUpgradeService _upgrades;
+        private CoinMeterService _meter;
+        private int _lastTreasure;
 
-        /// <summary>Whether the unit stands on a raised position.</summary>
-        public bool IsOnLookout { get; private set; }
+        /// <summary>The strong or risky spot that the unit stands on, or null.</summary>
+        public LevelZoneComponent Zone { get; private set; }
 
         private void Start()
         {
@@ -53,9 +55,11 @@ namespace Towline.Levels
             _settings = ServiceLocator.Get<IGameSettingsService>();
             _accuracy = ServiceLocator.Get<IAccuracyService>();
             _upgrades = ServiceLocator.Get<LevelUpgradeService>();
+            _meter = ServiceLocator.Get<CoinMeterService>();
 
             LevelWalletService wallet = ServiceLocator.Get<LevelWalletService>();
             pickups.Collected += wallet.Earn;
+            pickups.Collected += (currency, amount) => _meter.Add(currency == LevelCurrency.Coin ? amount : 0);
             enemies.Bind(OnEnemyDestroyed, OnEnemyHit);
             _run.WaveStarted += OnWaveStarted;
             _run.WaveCleared += OnWaveCleared;
@@ -79,23 +83,18 @@ namespace Towline.Levels
         private void Update()
         {
             _area.Routes.SetGoal(vehicle.transform.position);
-            IsOnLookout = false;
-            float factor = 1f;
-            foreach (LookoutComponent lookout in lookouts)
-            {
-                if (lookout.Contains(antiAirGun.transform.position))
-                {
-                    IsOnLookout = true;
-                    factor = _accuracy.Stance == CombatStance.Deployed ? lookout.DamageFactor : 1f;
-                }
-            }
-
-            antiAirGun.Weapon.Config.damage = _upgrades.ArtilleryDamage * factor;
-            unit.Health.DamageFactor = _accuracy.Stance == CombatStance.Deployed ? _upgrades.PlantedDamageFactor : 1f;
+            Zone = _area.Zones.FirstOrDefault(zone => zone.Contains(vehicle.transform.position + Vector3.up));
+            bool planted = _accuracy.Stance == CombatStance.Deployed;
+            antiAirGun.Weapon.Config.damage = _upgrades.ArtilleryDamage * (Zone != null && planted ? Zone.DamageFactor : 1f);
+            unit.Health.DamageFactor = (planted ? _upgrades.PlantedDamageFactor : 1f) * (Zone != null ? Zone.HurtFactor : 1f);
             if (_flow.State == LevelState.Playing && unit.Health.IsAlive)
             {
                 _stats.Tick(Time.deltaTime, _accuracy.Stance);
                 _run.Tick(Time.deltaTime);
+                if (_meter.TryUse(unit.Health.Fraction))
+                {
+                    unit.Health.Repair(_upgrades.Armour * CoinMeterService.RepairShare);
+                }
             }
 
             if (Input.GetKeyDown(KeyCode.Escape))
@@ -115,7 +114,7 @@ namespace Towline.Levels
         private void OnWaveStarted(int wave)
         {
             enemies.Prepare(_run.Level, wave);
-            HideDiamond();
+            HideTreasure();
         }
 
         private void OnLevelStarting(int level)
@@ -123,11 +122,16 @@ namespace Towline.Levels
             StopAllCoroutines();
             Open(level);
             unit.Health.Restore(_upgrades.Armour);
+            _meter.Begin(_flow.Levels[level].CoinMeterSize);
+            _lastTreasure = -1;
             for (int i = 0; i < CoinPiles; i++)
             {
-                Vector2 limits = _area.PlayerLimits;
-                Vector3 place = new Vector3(Random.Range(-limits.x, limits.x), 0f, Random.Range(-limits.y, limits.y));
-                pickups.Drop(_area, place, CoinsPerPile, 0);
+                pickups.Drop(_area, _area.RandomPlace(), CoinsPerPile, 0);
+            }
+
+            foreach (LevelZoneComponent zone in RiskyZones())
+            {
+                pickups.Drop(_area, zone.transform.position, CoinsPerRiskyZone, 0);
             }
         }
 
@@ -147,7 +151,7 @@ namespace Towline.Levels
             Clear();
             ServiceLocator.Get<IDeploymentService>().Reset();
             _accuracy.ForceStance(null);
-            vehicle.ResetToStart();
+            vehicle.PlaceAt(_area.StartPose.position, _area.StartPose.rotation.eulerAngles.y);
             trailer.ResetBehindVehicle();
             followCamera.Snap();
         }
@@ -189,11 +193,21 @@ namespace Towline.Levels
             }
         }
 
-        /// <summary>One diamond appears a short drive away with every wave, as a reason to leave a good position.</summary>
-        private void HideDiamond()
+        /// <summary>
+        /// A diamond with coins appears on another risky spot with every wave, as a reason to leave a good position.
+        /// </summary>
+        private void HideTreasure()
         {
-            Vector2 way = Random.insideUnitCircle.normalized * Random.Range(ClosestTreasure, FurthestTreasure);
-            pickups.Drop(_area, vehicle.transform.position + new Vector3(way.x, 0f, way.y), 0, 1);
+            LevelZoneComponent[] zones = RiskyZones();
+            _lastTreasure = _lastTreasure < 0
+                ? Random.Range(0, zones.Length)
+                : (_lastTreasure + Random.Range(1, zones.Length)) % zones.Length;
+            pickups.Drop(_area, zones[_lastTreasure].transform.position, CoinsPerTreasure, 1);
+        }
+
+        private LevelZoneComponent[] RiskyZones()
+        {
+            return _area.Zones.Where(zone => zone.Kind == LevelZoneKind.Risky).ToArray();
         }
 
         /// <summary>The cannon's shells take far more at once, which tells the two weapons apart.</summary>

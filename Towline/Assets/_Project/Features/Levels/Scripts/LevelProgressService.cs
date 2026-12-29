@@ -8,6 +8,7 @@ namespace Towline.Levels
         private const string ReachedKey = "levels.reached";
         private const string GradeKey = "levels.grade.";
         private const string StepsKey = "levels.steps.";
+        private const string CelebratedKey = "levels.celebrated";
 
         private readonly Func<string, int> _load;
         private readonly Action<string, int> _save;
@@ -26,6 +27,18 @@ namespace Towline.Levels
         public bool IsOpen(int level)
         {
             return level <= Reached;
+        }
+
+        /// <summary>True once for every level that has been opened since, so that the player sees its lock fall.</summary>
+        public bool TryCelebrateOpening(int level)
+        {
+            if (!IsOpen(level) || level <= _load(CelebratedKey))
+            {
+                return false;
+            }
+
+            _save(CelebratedKey, level);
+            return true;
         }
 
         public LevelGrade GradeOf(int level)

@@ -55,11 +55,12 @@ namespace Towline.EditorTools
         }
 
         /// <summary>An invisible wall that only vehicles notice.</summary>
-        public static void Wall(Transform parent, string name, Vector3 center, Vector3 size)
+        public static void Wall(Transform parent, string name, Vector3 center, Vector3 size, float yaw = 0f)
         {
             GameObject wall = new GameObject(name) { layer = Layers.Blocker };
             wall.transform.SetParent(parent, false);
             wall.transform.localPosition = center;
+            wall.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
             wall.AddComponent<BoxCollider>().size = size;
         }
 
@@ -95,6 +96,11 @@ namespace Towline.EditorTools
                 case "Ridge_Hedge":
                     Box(instance, new Vector3(0f, 1.3f, 0f), new Vector3(8f, 2.6f, 2.6f));
                     break;
+                case "Gate":
+                    Transform arm = BuilderAssets.Pivot(
+                        BuilderAssets.Find(model, "Gate_Arm"), instance.transform, Quaternion.identity);
+                    BuilderAssets.Wire(instance.AddComponent<LevelGateComponent>(), "arm", arm);
+                    break;
                 case "Wreck_Truck":
                     Box(instance, new Vector3(0f, 1.1f, 0f), new Vector3(2.4f, 2.2f, 5.4f));
                     break;
@@ -102,7 +108,7 @@ namespace Towline.EditorTools
 
             foreach (Transform child in instance.GetComponentsInChildren<Transform>())
             {
-                child.gameObject.isStatic = true;
+                child.gameObject.isStatic = !child.name.StartsWith("Gate_Arm");
             }
 
             GameObject prefab = BuilderAssets.SavePrefab(instance, Feature);

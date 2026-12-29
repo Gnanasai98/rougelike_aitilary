@@ -8,6 +8,7 @@ using Towline.Combat;
 using Towline.Core;
 using Towline.Deployment;
 using Towline.Levels;
+using Towline.Persistence;
 using Towline.Sandbox;
 using Towline.Settings;
 using Towline.Vehicle;
@@ -19,21 +20,15 @@ using UnityEngine.UI;
 namespace Towline.Tests
 {
     /// <summary>
-    /// Plays the real levels scene through the player's own input. The saved progress of whoever works on the game is
-    /// put back afterwards.
+    /// Plays the real levels scene through the player's own input. A save file of its own keeps the progress of
+    /// whoever works on the game safe.
     /// </summary>
     public sealed class LevelPlayTests
     {
         private const int MostTries = 14;
         private const int EveryUpgradeSteps = 5;
+        private const string TestFile = "towline-test.json";
         private static readonly int UpgradeCount = System.Enum.GetValues(typeof(LevelUpgrade)).Length;
-        private static readonly string[] SavedKeys =
-            new[]
-            {
-                "levels.reached", "levels.grade.0", "levels.grade.1", "levels.grade.2", "levels.wallet.0", "levels.wallet.1"
-            }.Concat(Enumerable.Range(0, UpgradeCount).Select(i => "levels.steps." + i)).ToArray();
-
-        private readonly Dictionary<string, int> _saved = new Dictionary<string, int>();
         private IPlayerInputService _input;
         private IGameSettingsService _settings;
         private LevelFlowService _flow;
@@ -46,18 +41,9 @@ namespace Towline.Tests
         [UnitySetUp]
         public IEnumerator LoadLevels()
         {
-            _saved.Clear();
-            foreach (string key in SavedKeys.Where(PlayerPrefs.HasKey))
-            {
-                _saved[key] = PlayerPrefs.GetInt(key);
-            }
-
-            foreach (string key in SavedKeys)
-            {
-                PlayerPrefs.DeleteKey(key);
-            }
-
-            PlayerPrefs.SetInt("levels.reached", 2);
+            PersistenceManagerComponent.FileName = TestFile;
+            PersistenceManagerComponent.Open().Reset();
+            Remember(("levels.reached", 2), ("levels.celebrated", 2));
             yield return Load();
             _chosenMode = _settings.DeployMode;
             _settings.DeployMode = DeployMode.Automatic;
@@ -69,16 +55,9 @@ namespace Towline.Tests
             _settings.DeployMode = _chosenMode;
             Time.timeScale = 1f;
             Time.maximumDeltaTime = 1f / 3f;
-            foreach (string key in SavedKeys)
-            {
-                PlayerPrefs.DeleteKey(key);
-            }
-
-            foreach (KeyValuePair<string, int> item in _saved)
-            {
-                PlayerPrefs.SetInt(item.Key, item.Value);
-            }
-
+            Object.FindObjectOfType<PersistenceManagerComponent>().Save();
+            File.Delete(PersistenceManagerComponent.FilePath);
+            PersistenceManagerComponent.FileName = PersistenceManagerComponent.StandardFileName;
             yield return null;
         }
 
@@ -146,19 +125,15 @@ namespace Towline.Tests
             _flow.Play(level);
             yield return null;
             LevelAreaComponent area = Object.FindObjectOfType<LevelAreaComponent>();
-            Vector2 limits = area.PlayerLimits;
-            foreach (Vector2 corner in new[] { Vector2.zero, Vector2.one, -Vector2.one, new Vector2(1f, -1f), Vector2.up })
+            IEnumerable<Vector3> places = area.Zones.Select(zone => zone.transform.position)
+                .Concat(area.Borders.SelectMany(loop => loop.points).Where((_, i) => i % 9 == 0)
+                    .Select(point => new Vector3(point.x, 0f, point.y))).Append(area.StartPose.position);
+            foreach (Vector3 place in places)
             {
-                Vector3 player = area.NearestForPlayer(new Vector3(corner.x * limits.x, 0f, corner.y * limits.y));
+                Vector3 player = area.NearestForPlayer(place);
                 area.Routes.SetGoal(player);
                 foreach (LevelSide side in new[] { LevelSide.North, LevelSide.East, LevelSide.South, LevelSide.West })
                 {
-                    // Nothing drives in from the sea.
-                    if (level == 2 && (side == LevelSide.East || side == LevelSide.West))
-                    {
-                        continue;
-                    }
-
                     for (int number = 0; number < 4; number++)
                     {
                         Vector3 entry = area.GroundEntry(side, number, player).position;
@@ -170,19 +145,96 @@ namespace Towline.Tests
         }
 
         [UnityTest]
-        public IEnumerator PlayerDrivesFarWithoutBeingStopped([Values(0, 1, 2)] int level)
+        public IEnumerator PlayerCanDriveToEveryStrongAndRiskySpot([Values(0, 1, 2)] int level)
         {
             MakeUnbreakable();
             _flow.Play(level);
-            Hurry(3f);
-            Vector3[] places = level == 2
-                ? new[] { new Vector3(0f, 0f, 70f), new Vector3(40f, 0f, 60f), new Vector3(40f, 0f, -70f), new Vector3(0f, 0f, -60f) }
-                : new[] { new Vector3(45f, 0f, 20f), new Vector3(20f, 0f, 60f), new Vector3(-35f, 0f, 15f), new Vector3(-20f, 0f, -60f) };
-            foreach (Vector3 place in places)
+            Hurry(4f);
+            LevelAreaComponent area = Object.FindObjectOfType<LevelAreaComponent>();
+            Assert.GreaterOrEqual(area.Zones.Count(zone => zone.Kind == LevelZoneKind.Risky), 2);
+            Assert.GreaterOrEqual(area.Zones.Count(zone => zone.Kind == LevelZoneKind.Strong), 1);
+            LevelControllerComponent controller = Object.FindObjectOfType<LevelControllerComponent>();
+            foreach (LevelZoneComponent zone in area.Zones)
             {
-                yield return DriveTo(place, 30f);
-                Assert.Less((place - _vehicle.position).WithoutHeight().magnitude, 3f, $"stuck at {_vehicle.position}");
+                yield return DriveTo(zone.transform.position, 90f);
+                Assert.AreSame(zone, controller.Zone, $"stuck at {_vehicle.position} on the way to {zone.transform.position}");
+                yield return Picture($"spot{level + 1}-{System.Array.IndexOf(area.Zones.ToArray(), zone)}");
             }
+        }
+
+        /// <summary>Something has to stand wherever the unit is stopped, all the way round.</summary>
+        [UnityTest]
+        public IEnumerator EveryPartOfTheBorderCanBeSeen([Values(0, 1, 2)] int level)
+        {
+            _flow.Play(level);
+            yield return null;
+            LevelAreaComponent area = Object.FindObjectOfType<LevelAreaComponent>();
+            Bounds[] pieces = area.transform.Find("Border").GetComponentsInChildren<Renderer>().Select(item => item.bounds).ToArray();
+            // The bridges bring their own railings.
+            foreach (Vector2 point in area.Borders.Where(loop => loop.points.Length > 4).SelectMany(loop => loop.points))
+            {
+                Vector3 place = new Vector3(point.x, 0.5f, point.y);
+                bool isBridge = Physics.CheckSphere(place, 9f, 1 << Layers.Ground) && level == 2
+                    && Mathf.Abs(Mathf.Abs(point.x) - 60f) < 9f && (point.y > 0f && point.y < 40f || point.y > 120f && point.y < 145f);
+                Assert.IsTrue(isBridge || pieces.Any(piece => piece.SqrDistance(place) < 2.5f * 2.5f), $"nothing stands at {place}");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FullCoinMeterRepairsTheArmour()
+        {
+            _flow.Play(0);
+            yield return null;
+            LevelPickupsComponent pickups = Object.FindObjectOfType<LevelPickupsComponent>();
+            pickups.Clear();
+            _unit.ApplyDamage(ServiceLocator.Get<LevelUpgradeService>().Armour * 0.5f);
+            float before = _unit.Health.Fraction;
+            pickups.Drop(Object.FindObjectOfType<LevelAreaComponent>(), _vehicle.position, _run.Level.CoinMeterSize, 0);
+            pickups.PullAll();
+            yield return new WaitForSeconds(2.5f);
+            Assert.AreEqual(before + CoinMeterService.RepairShare, _unit.Health.Fraction, 0.01f);
+        }
+
+        [UnityTest]
+        public IEnumerator ProgressComesBackAndTheResetButtonClearsIt()
+        {
+            ServiceLocator.Get<LevelWalletService>().Earn(LevelCurrency.Coin, 77);
+            yield return Load();
+            Assert.AreEqual(77, ServiceLocator.Get<LevelWalletService>().Amount(LevelCurrency.Coin));
+            Assert.IsTrue(ServiceLocator.Get<LevelProgressService>().IsOpen(2));
+            Object.FindObjectOfType<PersistenceManagerComponent>().ResetProgress();
+            yield return null;
+            yield return null;
+            Assert.AreEqual(0, ServiceLocator.Get<LevelWalletService>().Amount(LevelCurrency.Coin));
+            Assert.IsFalse(ServiceLocator.Get<LevelProgressService>().IsOpen(1));
+            Find();
+        }
+
+        [UnityTest]
+        public IEnumerator WinningALevelBreaksTheLockOfTheNextOne()
+        {
+            PersistenceManagerComponent.Open().Reset();
+            Object.FindObjectOfType<PersistenceManagerComponent>().ResetProgress();
+            yield return null;
+            yield return null;
+            Find();
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Picture("locks-new-game");
+            LevelCardComponent card = Object.FindObjectsOfType<LevelCardComponent>().OrderBy(c => c.transform.position.x).ElementAt(1);
+            Transform play = card.GetComponentsInChildren<Button>(true).Single().transform;
+            Assert.IsFalse(play.gameObject.activeSelf);
+
+            _flow.Play(0);
+            yield return null;
+            ServiceLocator.Get<LevelProgressService>().ReportWin(0, LevelGrade.A);
+            _flow.GoHome();
+            for (int i = 0; i < 8; i++)
+            {
+                yield return new WaitForSecondsRealtime(0.35f);
+                yield return Picture($"locks-opening-{i}");
+            }
+
+            Assert.IsTrue(play.gameObject.activeSelf);
         }
 
         [UnityTest]
@@ -194,10 +246,11 @@ namespace Towline.Tests
             LevelPickupsComponent pickups = Object.FindObjectOfType<LevelPickupsComponent>();
             LevelWalletService wallet = ServiceLocator.Get<LevelWalletService>();
             pickups.Clear();
-            pickups.Drop(Object.FindObjectOfType<LevelAreaComponent>(), new Vector3(0f, 10f, 24f), 9, 1);
+            Vector3 place = _vehicle.position + _vehicle.forward * 24f;
+            pickups.Drop(Object.FindObjectOfType<LevelAreaComponent>(), place + Vector3.up * 10f, 9, 1);
             yield return new WaitForSeconds(1.5f);
             Assert.AreEqual(0, wallet.Amount(LevelCurrency.Coin));
-            yield return DriveTo(new Vector3(0f, 0f, 24f), 8f);
+            yield return DriveTo(place, 12f);
             yield return new WaitForSeconds(1f);
             Assert.AreEqual(9, wallet.Amount(LevelCurrency.Coin));
             // The first wave may have hidden another one on the way.
@@ -215,9 +268,9 @@ namespace Towline.Tests
             yield return null;
             LevelAreaComponent area = Object.FindObjectOfType<LevelAreaComponent>();
             LevelPickupsComponent pickups = Object.FindObjectOfType<LevelPickupsComponent>();
-            for (float east = -80f; east <= 80f; east += 16f)
+            for (float east = -180f; east <= 180f; east += 24f)
             {
-                pickups.Drop(area, new Vector3(east, 10f, east * 0.6f), 6, 1);
+                pickups.Drop(area, new Vector3(east, 10f, east * 0.9f), 6, 1);
             }
 
             yield return new WaitForSeconds(1f);
@@ -225,6 +278,7 @@ namespace Towline.Tests
             {
                 Vector3 place = pickup.transform.position;
                 Assert.IsTrue(area.Routes.CanReachGoal(place), $"{place}");
+                Assert.IsTrue(area.Contains(place), $"beyond the border at {place}");
                 Assert.Greater(place.y, 0.2f, $"in the water at {place}");
             }
         }
@@ -232,8 +286,7 @@ namespace Towline.Tests
         [UnityTest]
         public IEnumerator EveryUpgradeCardHasItsOwnPictureAndCanBeBought()
         {
-            PlayerPrefs.SetInt("levels.wallet.0", 1000);
-            PlayerPrefs.SetInt("levels.wallet.1", 50);
+            Remember(("levels.wallet.0", 1000), ("levels.wallet.1", 50));
             yield return Load();
             Directory.CreateDirectory("Logs/Demo");
             yield return new WaitForSecondsRealtime(1f);
@@ -270,13 +323,12 @@ namespace Towline.Tests
             MakeUnbreakable();
             _flow.Play(level);
             Hurry(3f);
-            Vector2 limits = Object.FindObjectOfType<LevelAreaComponent>().PlayerLimits;
-            foreach (Vector2 way in new[] { Vector2.up, Vector2.right, Vector2.down, Vector2.left, new Vector2(-1f, 1f) })
+            LevelAreaComponent area = Object.FindObjectOfType<LevelAreaComponent>();
+            for (int i = 0; i < 12; i++)
             {
-                _input.SetTouchMove(way);
-                yield return new WaitForSeconds(16f);
-                Assert.LessOrEqual(Mathf.Abs(_vehicle.position.x), limits.x);
-                Assert.LessOrEqual(Mathf.Abs(_vehicle.position.z), limits.y);
+                _input.SetTouchMove(Quaternion.Euler(0f, 0f, i * 150f) * Vector2.up);
+                yield return new WaitForSeconds(14f);
+                Assert.IsTrue(area.Contains(_vehicle.position), $"beyond the border at {_vehicle.position}");
                 float ground = ServiceLocator.Get<IGroundService>().HeightAt(_vehicle.position);
                 Assert.AreEqual(ground, _vehicle.position.y, 0.8f);
                 Assert.Greater(_vehicle.position.y, -0.6f, "in the water");
@@ -290,13 +342,13 @@ namespace Towline.Tests
             _flow.Play(2);
             LevelControllerComponent controller = Object.FindObjectOfType<LevelControllerComponent>();
             float standard = _gun.Weapon.Config.damage;
-            Assert.IsFalse(controller.IsOnLookout);
-            yield return DriveTo(new Vector3(3f, 0f, 12f), 8f);
-            yield return DriveTo(new Vector3(-17f, 0f, 12f), 8f);
+            Assert.IsNull(controller.Zone);
+            Hurry(3f);
+            yield return DriveTo(new Vector3(-77f, 0f, 92f), 60f);
             _input.SetTouchMove(Vector2.zero);
             yield return new WaitForSeconds(3.5f);
             Assert.Greater(_vehicle.position.y, 3.8f);
-            Assert.IsTrue(controller.IsOnLookout);
+            Assert.AreEqual(LevelZoneKind.Strong, controller.Zone.Kind);
             Assert.AreEqual(standard * 1.25f, _gun.Weapon.Config.damage, 0.01f);
         }
 
@@ -345,7 +397,7 @@ namespace Towline.Tests
         public IEnumerator FightingLosingAndUpgradingLeadsThroughAllLevels()
         {
             Directory.CreateDirectory("Logs/Demo");
-            PlayerPrefs.DeleteKey("levels.reached");
+            PersistenceManagerComponent.Open().Reset();
             yield return Load();
             LevelShopService shop = ServiceLocator.Get<LevelShopService>();
             List<int> tries = new List<int>();
@@ -418,16 +470,36 @@ namespace Towline.Tests
 
         private static void OwnUpgrades(int steps)
         {
-            for (int i = 0; i < UpgradeCount; i++)
+            Remember(Enumerable.Range(0, UpgradeCount).Select(i => ("levels.steps." + i, steps)).ToArray());
+        }
+
+        /// <summary>Writes into the test's save file, for the next time the scene is loaded.</summary>
+        private static void Remember(params (string key, int value)[] items)
+        {
+            PersistenceManagerComponent running = Object.FindObjectOfType<PersistenceManagerComponent>();
+            if (running != null)
             {
-                PlayerPrefs.SetInt("levels.steps." + i, steps);
+                running.Save();
             }
+
+            SaveFileService file = PersistenceManagerComponent.Open();
+            foreach ((string key, int value) in items)
+            {
+                file.Store(key, value);
+            }
+
+            file.Write();
         }
 
         private IEnumerator Load()
         {
             yield return SceneManager.LoadSceneAsync("Levels");
             yield return null;
+            Find();
+        }
+
+        private void Find()
+        {
             _input = ServiceLocator.Get<IPlayerInputService>();
             _settings = ServiceLocator.Get<IGameSettingsService>();
             _flow = ServiceLocator.Get<LevelFlowService>();
@@ -435,6 +507,14 @@ namespace Towline.Tests
             _vehicle = Object.FindObjectOfType<VehicleComponent>().transform;
             _unit = Object.FindObjectsOfType<HealthComponent>().Single(item => item.IsPlayer);
             _gun = Object.FindObjectsOfType<WeaponComponent>().Single(item => item.Weapon.Config.usesAccuracySystem);
+        }
+
+        /// <summary>For people to look at afterwards.</summary>
+        private static IEnumerator Picture(string name)
+        {
+            Directory.CreateDirectory("Logs/Demo");
+            ScreenCapture.CaptureScreenshot($"Logs/Demo/{name}.png");
+            yield return null;
         }
 
         private IEnumerator MeasurePlanting(System.Action<float> report)
@@ -460,17 +540,20 @@ namespace Towline.Tests
 
         private IEnumerator DriveTo(Vector3 place, float seconds)
         {
+            LevelNavigator navigator = new LevelNavigator(Object.FindObjectOfType<LevelAreaComponent>());
             for (float time = 0f; time < seconds; time += Time.deltaTime)
             {
                 Vector3 way = (place - _vehicle.position).WithoutHeight();
-                if (way.magnitude < 1.5f)
+                if (way.magnitude < 2f)
                 {
-                    yield break;
+                    break;
                 }
 
-                _input.SetTouchMove(LevelAutopilot.Stick(way));
+                _input.SetTouchMove(LevelAutopilot.Stick(way.magnitude < 6f ? way : navigator.Way(_vehicle.position, place)));
                 yield return null;
             }
+
+            _input.SetTouchMove(Vector2.zero);
         }
 
         /// <summary>Restored on every start of a level, so the damage is healed each frame instead.</summary>

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using Towline.Persistence;
 using UnityEditor;
 using UnityEditor.TestTools.TestRunner.Api;
 using UnityEngine;
@@ -38,15 +39,7 @@ namespace Towline.EditorTools
         [MenuItem("Towline/Forget Level Progress (coins, upgrades, open levels)")]
         private static void Forget()
         {
-            foreach (string key in new[] { "levels.reached", "levels.upgrades" }
-                .Concat(Enumerable.Range(0, 3).Select(i => "levels.grade." + i))
-                .Concat(Enumerable.Range(0, 2).Select(i => "levels.wallet." + i))
-                .Concat(Enumerable.Range(0, 9).Select(i => "levels.steps." + i)))
-            {
-                PlayerPrefs.DeleteKey(key);
-            }
-
-            PlayerPrefs.Save();
+            PersistenceManagerComponent.Open().Reset();
         }
     }
 }

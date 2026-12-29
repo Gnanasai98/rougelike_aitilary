@@ -17,7 +17,9 @@ namespace Towline.Tests
         private const float DriveSeconds = 2.4f;
         private const float BombMargin = 5f;
         private const float SafeDistance = 34f;
-        private const float GreedyDistance = 40f;
+        private const float GreedyDistance = 75f;
+        private const float RoomWanted = 16f;
+        private const int Ways = 12;
         /// <summary>A thumb on a stick is never exactly on the target.</summary>
         private const float AimErrorDegrees = 4f;
 
@@ -26,6 +28,8 @@ namespace Towline.Tests
         private readonly IPlayerInputService _input;
         private readonly ITargetRegistryService _targets;
         private readonly LevelPickupsComponent _pickups;
+        private readonly LevelAreaComponent _area;
+        private readonly LevelNavigator _navigator;
         private float _standing;
         private float _driving;
         private Vector3 _way;
@@ -37,6 +41,8 @@ namespace Towline.Tests
             _input = input;
             _targets = ServiceLocator.Get<ITargetRegistryService>();
             _pickups = Object.FindObjectOfType<LevelPickupsComponent>();
+            _area = Object.FindObjectOfType<LevelAreaComponent>();
+            _navigator = new LevelNavigator(_area);
         }
 
         /// <summary>The stick position that drives in a direction of the world.</summary>
@@ -60,13 +66,11 @@ namespace Towline.Tests
             {
                 Vector3 threat = _targets.Targets.Where(IsClose).OrderBy(item => Distance(item.Position)).First().Position;
                 Vector3 away = (_vehicle.position - threat).WithoutHeight().normalized;
-                Vector3 home = -_vehicle.position.WithoutHeight() * 0.08f;
-                Drive(away + home + Vector3.Cross(away, Vector3.up) * 0.8f, DriveSeconds);
+                Drive(WayWithRoom(away), DriveSeconds);
             }
-
             else if (_driving <= 0f && NearestMoney() is LevelPickupComponent money)
             {
-                Drive(money.transform.position - _vehicle.position, 0.4f);
+                Drive(_navigator.Way(_vehicle.position, money.transform.position), 0.25f);
             }
 
             _input.SetTouchMove(_driving > 0f ? Stick(_way) : Vector2.zero);
@@ -77,7 +81,26 @@ namespace Towline.Tests
         {
             Vector3 line = bombs[bombs.Length - 1].transform.position - bombs[0].transform.position;
             Vector3 across = Vector3.Cross(line.WithoutHeight().normalized, Vector3.up);
-            return Vector3.Dot(across, _vehicle.position) <= 0f ? across : -across;
+            return Room(across) >= Room(-across) ? across : -across;
+        }
+
+        /// <summary>Roughly the wanted way, but never into a corner.</summary>
+        private Vector3 WayWithRoom(Vector3 wanted)
+        {
+            return Enumerable.Range(0, Ways).Select(i => Quaternion.Euler(0f, i * 360f / Ways, 0f) * wanted)
+                .OrderByDescending(way => Room(way) + Vector3.Dot(way, wanted) * RoomWanted * 0.5f).First();
+        }
+
+        /// <summary>How far the unit can drive in a direction, up to as far as it cares.</summary>
+        private float Room(Vector3 way)
+        {
+            float room = 0f;
+            while (room < RoomWanted && _area.Contains(_vehicle.position + way * (room + 2f), 1.5f))
+            {
+                room += 2f;
+            }
+
+            return room;
         }
 
         /// <summary>Only when nothing dangerous is close, or the drive would cost more than it brings.</summary>

@@ -99,10 +99,10 @@ MonoBehaviour:
       side: 0
       delay: 40
       spacing: 0
-  enemyHealth: 2.2
-  enemyDamage: 2
-  lastWaveHealth: 3.1
-  lastWaveDamage: 3.2
+  enemyHealth: 2.3
+  enemyDamage: 2.2
+  lastWaveHealth: 3.4
+  lastWaveDamage: 3.8
   recommendedSteps: 42
   enemyCoins: 2.6
   winCoins: 500

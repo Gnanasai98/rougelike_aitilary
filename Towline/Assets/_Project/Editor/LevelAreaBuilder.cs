@@ -8,271 +8,310 @@ using UnityEngine.Rendering;
 namespace Towline.EditorTools
 {
     /// <summary>
-    /// Arranges the three levels from the terrain pieces. Everything that matters in a fight has its own fixed place in
-    /// the lists below; only the scenery outside the playing field is spread by a formula.
+    /// Builds the three levels from their plans: ground tiles and roads, the borders, the strong and risky spots, and the
+    /// scenery beyond.
     /// </summary>
     internal static class LevelAreaBuilder
     {
-        private const float Tile = 20f;
+        public const float Tile = 20f;
+
         private const float WaterLevel = -1.1f;
-        private const float LimitHeight = 14f;
-        private const float SecondBridgeEast = 40f;
+        private const float DeckHalfWidth = 7.6f;
+        private const float SpotSize = 19f;
+        private const string BastionNotice = "BASTION: +25% DAMAGE";
+        private const string StrongNotice = "STRONG SPOT: +25% DAMAGE, BETTER COVER";
+        private const string RiskyNotice = "RISKY GROUND: HITS HURT MORE";
 
-        // North is up, 20 m per letter, and the unit starts in the middle.
-        // . level grass   m rolling grass   | - + dirt road   blank: water
-        private static readonly string[] Field =
-        {
-            "mmmm..|..mmmm",
-            "mmm...|...mmm",
-            "mm....|....mm",
-            "m.....|.....m",
-            "......|......",
-            "......|......",
-            "------+------",
-            "......|......",
-            "......|......",
-            "m.....|.....m",
-            "mm....|....mm",
-            "mmm...|...mmm",
-            "mmmm..|..mmmm"
-        };
-
-        private static readonly string[] Road =
-        {
-            "mmmmm.|.mmmmm",
-            "mmm...|...mmm",
-            "mm....|....mm",
-            "m.....|.....m",
-            "......+------",
-            "......|......",
-            "......|......",
-            "......|......",
-            "------+......",
-            "m.....|.....m",
-            "mm....|....mm",
-            "mmm...|...mmm",
-            "mmmmm.|.mmmmm"
-        };
-
-        private static readonly string[] Strait =
-        {
-            "mmmm...|.|.mmmm",
-            "mmm....|.|..mmm",
-            "mm.....|.|...mm",
-            "-------+-+-----",
-            ".......|.|.....",
-            "               ",
-            "               ",
-            "               ",
-            "               ",
-            "               ",
-            ".......|.|.....",
-            "-------+-+-----",
-            "mm.....|.|...mm",
-            "mmm....|.|..mmm",
-            "mmmm...|.|.mmmm"
-        };
-
-        /// <summary>
-        /// Piece, east, north, and the way it faces. The playing field reaches 66 m each way. Buildings stand in a few
-        /// corners of it, the wide middle is free, and vehicles drive over everything small.
-        /// </summary>
-        private static readonly (string piece, float x, float z, float yaw)[] FieldProps =
-        {
-            ("House_Red", -50f, 42f, 140f), ("Barn", -56f, 54f, 120f), ("Well", -42f, 50f, 0f), ("Hay", -46f, 34f, 20f),
-            ("Hay", -42f, 37f, 80f), ("Field", 48f, 44f, 0f), ("Field", 48f, 54f, 0f), ("Field", 58f, 44f, 0f),
-            ("Field", 58f, 54f, 0f), ("Windmill", 36f, 58f, 210f), ("Field", -50f, -44f, 0f), ("Field", -50f, -54f, 0f),
-            ("Field", -40f, -54f, 0f), ("House_Cottage", 52f, -46f, 320f), ("Cart", 44f, -40f, 60f), ("Hay", 50f, -58f, 45f),
-            ("Fence", 45f, 37f, 0f), ("Fence", 48.1f, 37f, 0f), ("Fence", 51.2f, 37f, 0f),
-            ("Fence", -48f, -37.5f, 0f), ("Fence", -51.1f, -37.5f, 0f), ("Fence", -54.2f, -37.5f, 0f),
-            ("Signpost", 5.6f, 6f, 20f), ("Crates", 20f, 16f, 40f), ("Bush", -22f, 14f, 0f), ("Bush", 28f, -20f, 0f),
-            ("Bush", -30f, -22f, 40f), ("Hay", 16f, -34f, 10f)
-        };
-
-        private static readonly (string piece, float x, float z, float yaw)[] RoadProps =
-        {
-            // The ridge hides the eastern clearing from the road. There is a wide way round both ends.
-            ("Ridge_Hedge", 24f, -9f, 90f), ("Ridge_Hedge", 24.4f, -1f, 92f), ("Ridge_Hedge", 24f, 7f, 88f),
-            ("Bush", 25f, 13f, 0f), ("Bush", 23.5f, -15f, 40f),
-            ("House_Cottage", 50f, 54f, 220f), ("Hay", 42f, 55f, 30f), ("Fence", 42f, 49f, 0f), ("Fence", 45.1f, 49f, 0f),
-            ("Barn", -54f, 48f, 110f), ("Hay", -46f, 44f, 10f), ("Field", -54f, 20f, 0f), ("Field", -54f, 10f, 0f),
-            ("Field", 54f, -44f, 0f), ("Field", 54f, -54f, 0f), ("House_Red", -48f, -58f, 30f), ("Cart", -40f, -54f, 80f),
-            ("Signpost", 6f, -34f, 0f), ("Bush", -22f, 8f, 0f), ("Bush", -26f, -20f, 70f), ("Crates", -14f, 30f, 20f)
-        };
-
-        private static readonly (string piece, float x, float z, float yaw)[] StraitProps =
-        {
-            ("Bridge_Tower", 10.4f, 44f, 0f), ("Bridge_Tower", -10.4f, 44f, 0f), ("Bridge_Tower", 10.4f, -44f, 0f),
-            ("Bridge_Tower", -10.4f, -44f, 0f),
-            ("Bridge_Tower", 50.4f, 44f, 0f), ("Bridge_Tower", 29.6f, 44f, 0f), ("Bridge_Tower", 50.4f, -44f, 0f),
-            ("Bridge_Tower", 29.6f, -44f, 0f),
-            ("House_Tall", -34f, 90f, 200f), ("House_Red", -48f, 86f, 150f), ("Crates", 20f, 62f, 20f), ("Lamp", -8f, 58f, 0f),
-            ("House_Cottage", -46f, -88f, 40f), ("Barn", 60f, -88f, 330f), ("Lamp", 8f, -58f, 180f), ("Cart", 20f, -64f, 70f),
-            ("Signpost", -7f, -62f, 0f), ("Hay", 56f, -76f, 0f), ("Bush", -26f, -66f, 0f), ("Bush", 58f, 64f, 0f)
-        };
-
-        /// <summary>What stands on the bridges themselves, set down on their surface.</summary>
+        /// <summary>What stands on each bridge, from its middle.</summary>
         private static readonly (string piece, float x, float z, float yaw)[] BridgeProps =
         {
             ("Sandbags", -18f, 16.6f, 300f), ("Sandbags", -18.2f, 7.6f, 240f),
-            ("Sandbags", SecondBridgeEast + 18f, -16.6f, 120f), ("Sandbags", SecondBridgeEast + 18.2f, -7.6f, 60f)
+            ("Bridge_Tower", 10.4f, 44f, 0f), ("Bridge_Tower", -10.4f, 44f, 0f),
+            ("Bridge_Tower", 10.4f, -44f, 0f), ("Bridge_Tower", -10.4f, -44f, 0f)
         };
 
-        public static LevelAreaComponent[] Build(out Object[] lookouts)
+        public static LevelAreaComponent[] Build(float cameraYaw)
         {
-            LevelAreaComponent field = Area("Level1_Crossroad", Field, FieldProps, new Vector2(66f, 66f));
-            LevelAreaComponent road = Area("Level2_Flanks", Road, RoadProps, new Vector2(66f, 66f));
-            LevelAreaComponent strait = Area("Level3_Bridge", Strait, StraitProps, new Vector2(66f, 92f));
-
-            Transform bridge = Group(strait.transform, "Bridges");
-            GameObject west = LevelPieces.Place("Bridge_Long", bridge, Vector3.zero, 0f);
-            GameObject east = LevelPieces.Place("Bridge_Long", bridge, Vector3.right * SecondBridgeEast, 180f);
-            Physics.SyncTransforms();
-            PlaceAll(bridge, BridgeProps);
-            lookouts = new Object[] { Lookout(bridge, west.transform), Lookout(bridge, east.transform) };
-            strait.gameObject.SetActive(false);
-            field.gameObject.SetActive(true);
-            return new[] { field, road, strait };
+            LevelAreaComponent[] areas = new[] { LevelLayouts.Crossroad(), LevelLayouts.Flanks(), LevelLayouts.Bridges() }
+                .Select(layout => Area(layout, cameraYaw)).ToArray();
+            ShowOnly(areas[0]);
+            return areas;
         }
 
-        private static LevelAreaComponent Area(
-            string name, string[] map, (string, float, float, float)[] props, Vector2 limits)
+        public static Vector3 OnGround(Vector3 spot)
+        {
+            bool found = Physics.Raycast(spot + Vector3.up * 40f, Vector3.down, out RaycastHit hit, 60f, Layers.GroundMask);
+            return found ? hit.point : spot;
+        }
+
+        private static LevelAreaComponent Area(LevelLayout layout, float cameraYaw)
         {
             ShowOnly(null);
-            GameObject area = new GameObject(name);
+            GameObject area = new GameObject(layout.Name);
             Sea(area.transform);
+            LevelLoop[] borders = layout.Borders.Select(line => line.Loop).Concat(layout.BridgesEast.SelectMany(
+                (east, i) => Deck(layout, east, i % 2 == 0 ? 1f : -1f))).ToArray();
+            LevelLoop[] islands = layout.Islands.Select(line => line.Loop).ToArray();
+            LevelOutlineService outline = new LevelOutlineService(borders, islands);
+
             Transform ground = Group(area.transform, "Ground");
-            for (int row = 0; row < map.Length; row++)
+            for (int row = 0; row < layout.Tiles; row++)
             {
-                for (int column = 0; column < map.Length; column++)
+                for (int column = 0; column < layout.Tiles; column++)
                 {
-                    Ground(map, row, column, ground);
+                    Ground(layout, outline, row, column, ground);
                 }
             }
 
-            Physics.SyncTransforms();
-            Transform props3d = Group(area.transform, "Props");
-            PlaceAll(props3d, props);
-            Physics.SyncTransforms();
-            float edge = map.Length * Tile * 0.5f - 4f;
-            Scenery(Group(area.transform, "Scenery"), limits, edge);
-
-            Transform walls = Group(area.transform, "PlayerLimits");
-            for (int i = -1; i <= 1; i += 2)
+            Transform bridges = Group(area.transform, "Bridges");
+            for (int i = 0; i < layout.BridgesEast.Length; i++)
             {
-                LevelPieces.Wall(walls, "Edge", new Vector3(i * (limits.x + 1f), 3f, 0f), new Vector3(2f, LimitHeight, limits.y * 2f + 4f));
-                LevelPieces.Wall(walls, "Edge", new Vector3(0f, 3f, i * (limits.y + 1f)), new Vector3(limits.x * 2f + 4f, LimitHeight, 2f));
+                Bridge(bridges, new Vector3(layout.BridgesEast[i], 0f, (layout.Water.Value.x + layout.Water.Value.y) * 0.5f),
+                    i % 2 * 180f);
             }
 
+            Physics.SyncTransforms();
+            Transform walls = Group(area.transform, "PlayerLimits");
+            LevelBorderBuilder border = new LevelBorderBuilder(
+                layout, outline, Group(area.transform, "Border"), walls, cameraYaw);
+            border.Build();
+            Transform zones = Group(area.transform, "Zones");
+            foreach (Vector2 spot in layout.StrongSpots)
+            {
+                StrongSpot(zones, spot);
+            }
+
+            foreach (Vector2 spot in layout.RiskySpots)
+            {
+                RiskySpot(zones, spot);
+            }
+
+            Transform props = Group(area.transform, "Props");
+            foreach ((string piece, float x, float z, float yaw) in layout.Props)
+            {
+                LevelPieces.Place(piece, props, OnGround(new Vector3(x, 0f, z)), yaw);
+            }
+
+            Physics.SyncTransforms();
+            Scenery(Group(area.transform, "Scenery"), layout, outline, border);
+            Pose start = new Pose(new Vector3(layout.Start.x, 0f, layout.Start.y), Quaternion.Euler(0f, layout.StartHeading, 0f));
             LevelAreaComponent component = area.AddComponent<LevelAreaComponent>();
-            BuilderAssets.Wire(component, "playerLimits", walls.gameObject, "limitEast", limits.x, "limitNorth", limits.y, "halfSize", edge);
+            component.Describe(walls.gameObject, start, layout.HalfSize - 2f, borders, islands, border.Gates);
+            LevelPictureBuilder.Save(layout, cameraYaw);
             return component;
+        }
+
+        /// <summary>The roadway of a bridge and the raised bastion at its side, as drivable ground.</summary>
+        private static IEnumerable<LevelLoop> Deck(LevelLayout layout, float east, float side)
+        {
+            float middle = (layout.Water.Value.x + layout.Water.Value.y) * 0.5f;
+            yield return Box(east - DeckHalfWidth, layout.Water.Value.x - 12f, east + DeckHalfWidth, layout.Water.Value.y + 12f);
+            float a = east - side * 19.6f;
+            float b = east - side * 5f;
+            yield return Box(Mathf.Min(a, b), middle + side * 12f - 6.8f, Mathf.Max(a, b), middle + side * 12f + 6.8f);
+        }
+
+        private static LevelLoop Box(float west, float south, float east, float north)
+        {
+            return new LevelLoop(new Vector2(west, south), new Vector2(east, south), new Vector2(east, north), new Vector2(west, north));
         }
 
         /// <summary>Levels share the same place, so a finished one must not catch the rays of the next.</summary>
         private static void ShowOnly(LevelAreaComponent area)
         {
-            foreach (LevelAreaComponent other in Object.FindObjectsOfType<LevelAreaComponent>())
+            foreach (LevelAreaComponent other in Object.FindObjectsOfType<LevelAreaComponent>(true))
             {
                 other.gameObject.SetActive(other == area);
             }
         }
 
-        private static void Ground(string[] map, int row, int column, Transform ground)
+        private static void Ground(LevelLayout layout, LevelOutlineService outline, int row, int column, Transform ground)
         {
-            Vector3 center = new Vector3((column - map.Length / 2) * Tile, 0f, (map.Length / 2 - row) * Tile);
-            switch (map[row][column])
+            Vector2 center = CenterOf(layout, row, column);
+            if (IsSea(layout, row, column))
             {
-                case ' ': return;
-                case '|': LevelPieces.Place("Road_Straight", ground, center, 0f); break;
-                case '-': LevelPieces.Place("Road_Straight", ground, center, 90f); break;
-                case '+': LevelPieces.Place("Road_Cross", ground, center, 0f); break;
-                case 'm': LevelPieces.Place((row + column) % 3 == 0 ? "Ground_Dip" : "Ground_Mound", ground, center, 0f); break;
-                default: LevelPieces.Place("Ground_Grass", ground, center, (row + column) % 4 * 90f); break;
+                return;
+            }
+
+            Vector3 position = new Vector3(center.x, 0f, center.y);
+            if (IsRoad(layout, row, column))
+            {
+                (string piece, float yaw) = RoadPiece(layout, row, column);
+                LevelPieces.Place(piece, ground, position, yaw);
+            }
+            else
+            {
+                LevelPieces.Place(OpenGround(layout, outline, center, row + column), ground, position, (row + column) % 4 * 90f);
             }
 
             for (int side = 0; side < 4; side++)
             {
-                bool sea = IsSea(map, row, column, side);
-                Quaternion turn = Quaternion.Euler(0f, side * 90f, 0f);
-                if (sea)
+                (int nextRow, int nextColumn) = Beside(row, column, side);
+                if (!IsSea(layout, nextRow, nextColumn))
                 {
-                    LevelPieces.Place((row + column) % 2 == 0 ? "Shore_A" : "Shore_B", ground,
-                        center + turn * Vector3.forward * Tile * 0.5f, side * 90f);
-                    Bank(ground, center, turn, IsBridgehead(map, row, column, side));
+                    continue;
                 }
 
-                if (sea && IsSea(map, row, column, (side + 1) % 4))
+                Quaternion turn = Quaternion.Euler(0f, side * 90f, 0f);
+                LevelPieces.Place((row + column) % 2 == 0 ? "Shore_A" : "Shore_B", ground,
+                    position + turn * Vector3.forward * Tile * 0.5f, side * 90f);
+                (int cornerRow, int cornerColumn) = Beside(row, column, (side + 1) % 4);
+                if (IsSea(layout, cornerRow, cornerColumn))
                 {
-                    LevelPieces.Place("Shore_Corner", ground,
-                        center + turn * new Vector3(1f, 0f, 1f) * Tile * 0.5f, side * 90f);
+                    LevelPieces.Place("Shore_Corner", ground, position + turn * new Vector3(1f, 0f, 1f) * Tile * 0.5f, side * 90f);
                 }
             }
+        }
+
+        private static string OpenGround(LevelLayout layout, LevelOutlineService outline, Vector2 center, int number)
+        {
+            if (layout.StrongSpots.Contains(center))
+            {
+                return "Clearing_Rock";
+            }
+
+            if (layout.RiskySpots.Contains(center))
+            {
+                return "Clearing_Dirt";
+            }
+
+            // Level wherever the player drives or something of the border stands.
+            bool isFar = !outline.Contains(new Vector3(center.x, 0f, center.y)) && Enumerable.Range(0, 8).All(i =>
+                !outline.Contains(new Vector3(center.x, 0f, center.y) + Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward * 16f));
+            return !isFar ? "Ground_Grass" : number % 3 == 0 ? "Ground_Dip" : "Ground_Mound";
+        }
+
+        /// <summary>The road piece that opens to every neighbouring road, and how far it is turned.</summary>
+        private static (string, float) RoadPiece(LevelLayout layout, int row, int column)
+        {
+            bool[] open = Enumerable.Range(0, 4).Select(side =>
+            {
+                (int nextRow, int nextColumn) = Beside(row, column, side);
+                return IsRoad(layout, nextRow, nextColumn);
+            }).ToArray();
+            foreach ((string piece, bool[] wanted) in TerrainBuilder.Roads)
+            {
+                for (int turn = 0; turn < 4; turn++)
+                {
+                    if (Enumerable.Range(0, 4).All(side => open[(side + turn) % 4] == wanted[side]))
+                    {
+                        return (piece, turn * 90f);
+                    }
+                }
+            }
+
+            throw new System.InvalidOperationException($"No road piece fits row {row}, column {column} of {layout.Name}.");
+        }
+
+        private static bool IsRoad(LevelLayout layout, int row, int column)
+        {
+            Vector2 center = CenterOf(layout, row, column);
+            bool isBridge = layout.BridgesEast.Contains(center.x) && IsWater(layout, center);
+            return isBridge || layout.Roads.Any(road =>
+                center.x >= Mathf.Min(road.from.x, road.to.x) - 1f && center.x <= Mathf.Max(road.from.x, road.to.x) + 1f
+                && center.y >= Mathf.Min(road.from.y, road.to.y) - 1f && center.y <= Mathf.Max(road.from.y, road.to.y) + 1f);
+        }
+
+        private static bool IsSea(LevelLayout layout, int row, int column)
+        {
+            bool inside = row >= 0 && column >= 0 && row < layout.Tiles && column < layout.Tiles;
+            return !inside || IsWater(layout, CenterOf(layout, row, column));
+        }
+
+        private static bool IsWater(LevelLayout layout, Vector2 center)
+        {
+            return layout.Water.HasValue && center.y > layout.Water.Value.x && center.y < layout.Water.Value.y;
+        }
+
+        private static Vector2 CenterOf(LevelLayout layout, int row, int column)
+        {
+            return new Vector2(column - layout.Tiles / 2, layout.Tiles / 2 - row) * Tile;
         }
 
         /// <summary>Sides count clockwise from north.</summary>
-        private static bool IsSea(string[] map, int row, int column, int side)
+        private static (int row, int column) Beside(int row, int column, int side)
         {
-            int nextRow = row + (side == 0 ? -1 : side == 2 ? 1 : 0);
-            int nextColumn = column + (side == 1 ? 1 : side == 3 ? -1 : 0);
-            bool inside = nextRow >= 0 && nextColumn >= 0 && nextRow < map.Length && nextColumn < map.Length;
-            return !inside || map[nextRow][nextColumn] == ' ';
+            return (row + (side == 0 ? -1 : side == 2 ? 1 : 0), column + (side == 1 ? 1 : side == 3 ? -1 : 0));
         }
 
-        /// <summary>A road that runs into the water goes on as a bridge.</summary>
-        private static bool IsBridgehead(string[] map, int row, int column, int side)
+        private static void Bridge(Transform parent, Vector3 middle, float yaw)
         {
-            bool inside = side == 0 ? row > 0 : row < map.Length - 1;
-            return map[row][column] == '|' && side % 2 == 0 && inside;
-        }
-
-        /// <summary>Keeps vehicles out of the water, with a gap as wide as the roadway where a bridge begins.</summary>
-        private static void Bank(Transform ground, Vector3 center, Quaternion turn, bool isBridgehead)
-        {
-            const float gap = 8.4f;
-            const float half = Tile * 0.5f;
-            float length = isBridgehead ? half - gap : Tile;
-            foreach (float x in isBridgehead ? new[] { -(half + gap) * 0.5f, (half + gap) * 0.5f } : new[] { 0f })
+            Transform bridge = LevelPieces.Place("Bridge_Long", parent, middle, yaw).transform;
+            Physics.SyncTransforms();
+            foreach ((string piece, float x, float z, float turn) in BridgeProps)
             {
-                Vector3 size = turn * new Vector3(length, LimitHeight, 1f);
-                LevelPieces.Wall(ground, "Bank", center + turn * new Vector3(x, 3f, half),
-                    new Vector3(Mathf.Abs(size.x), size.y, Mathf.Abs(size.z)));
+                LevelPieces.Place(piece, parent, OnGround(bridge.TransformPoint(new Vector3(x, 0f, z))), turn + yaw);
             }
+
+            Zone(parent, bridge.TransformPoint(new Vector3(-14f, LevelPieces.DeckHeight + 3f, 12f)), new Vector3(12.5f, 6f, 14f))
+                .Describe(LevelZoneKind.Strong, 1.25f, 1f, BastionNotice);
         }
 
-        private static void PlaceAll(Transform parent, IEnumerable<(string piece, float x, float z, float yaw)> props)
+        /// <summary>A ring of sandbags with two ways out and a flag that is seen from far away.</summary>
+        private static void StrongSpot(Transform parent, Vector2 spot)
         {
-            foreach ((string piece, float x, float z, float yaw) in props)
+            Vector3 middle = new Vector3(spot.x, 0f, spot.y);
+            foreach (float angle in new[] { 20f, 65f, 110f, 200f, 245f, 290f })
             {
-                LevelPieces.Place(piece, parent, OnGround(new Vector3(x, 0f, z)), yaw);
+                Vector3 way = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
+                LevelPieces.Place("Sandbags", parent, OnGround(middle + way * 8f), angle);
             }
+
+            LevelPieces.Place("Flag_Safe", parent, OnGround(middle + new Vector3(-8f, 0f, 8f)), 0f);
+            LevelPieces.Place("Crates", parent, OnGround(middle + new Vector3(8.4f, 0f, 0f)), 30f);
+            Zone(parent, middle + Vector3.up * 3f, new Vector3(SpotSize, 8f, SpotSize))
+                .Describe(LevelZoneKind.Strong, 1.25f, 0.8f, StrongNotice);
         }
 
-        /// <summary>Woods and rocks beyond the playing field; inside it only bushes, flowers and grass.</summary>
-        private static void Scenery(Transform parent, Vector2 limits, float edge)
+        private static void RiskySpot(Transform parent, Vector2 spot)
+        {
+            Vector3 middle = new Vector3(spot.x, 0f, spot.y);
+            LevelPieces.Place("Flag_Risk", parent, OnGround(middle + new Vector3(-8f, 0f, 8f)), 0f);
+            LevelPieces.Place("Flag_Risk", parent, OnGround(middle + new Vector3(8f, 0f, -8f)), 0f);
+            LevelPieces.Place("Crates", parent, OnGround(middle + new Vector3(7.6f, 0f, 7f)), 15f);
+            Zone(parent, middle + Vector3.up * 3f, new Vector3(SpotSize, 8f, SpotSize))
+                .Describe(LevelZoneKind.Risky, 1f, 1.35f, RiskyNotice);
+        }
+
+        private static LevelZoneComponent Zone(Transform parent, Vector3 middle, Vector3 size)
+        {
+            GameObject zone = new GameObject("Zone") { layer = Layers.Player };
+            zone.transform.SetParent(parent, false);
+            zone.transform.position = middle;
+            BoxCollider area = zone.AddComponent<BoxCollider>();
+            area.isTrigger = true;
+            area.size = size;
+            return zone.AddComponent<LevelZoneComponent>();
+        }
+
+        /// <summary>Woods and rocks beyond the borders; inside only flowers, grass and stones.</summary>
+        private static void Scenery(Transform parent, LevelLayout layout, LevelOutlineService outline, LevelBorderBuilder border)
         {
             System.Random random = new System.Random(21);
             List<Vector3> used = new List<Vector3>();
-            Spread(parent, "Tree", 130, 4.5f, limits + Vector2.one * 5f, edge, random, used);
-            Spread(parent, "Rock", 16, 7f, limits + Vector2.one * 5f, edge, random, used);
-            Spread(parent, "Bush", 60, 7f, Vector2.one * 12f, edge, random, used);
-            Spread(parent, "Flowers", 90, 4f, Vector2.one * 5f, edge, random, used, 0.65f);
-            Spread(parent, "Tuft", 240, 3f, Vector2.one * 5f, edge, random, used);
-            Spread(parent, "Pebbles", 70, 4f, Vector2.zero, edge, random, used);
+            float edge = layout.HalfSize - 4f;
+            bool Outside(Vector3 spot) => border.IsFree(new Vector2(spot.x, spot.z), 12f);
+            bool Inside(Vector3 spot) => outline.Contains(spot, 2f);
+            Spread(parent, "Tree", 230, 4.5f, Outside, edge, random, used);
+            Spread(parent, "Rock", 22, 7f, Outside, edge, random, used);
+            Spread(parent, "Bush", 50, 7f, Outside, edge, random, used);
+            Spread(parent, "Flowers", 80, 5f, Inside, edge, random, used, 0.65f);
+            Spread(parent, "Tuft", 260, 3f, Inside, edge, random, used);
+            Spread(parent, "Tuft", 90, 5f, Outside, edge, random, used);
+            Spread(parent, "Pebbles", 50, 6f, Inside, edge, random, used);
         }
 
         private static void Spread(
-            Transform parent, string piece, int count, float spacing, Vector2 keepOut, float edge, System.Random random,
-            List<Vector3> used, float size = 1f)
+            Transform parent, string piece, int count, float spacing, System.Func<Vector3, bool> allowed, float edge,
+            System.Random random, List<Vector3> used, float size = 1f)
         {
-            for (int attempt = 0, placed = 0; attempt < count * 50 && placed < count; attempt++)
+            for (int attempt = 0, placed = 0; attempt < count * 40 && placed < count; attempt++)
             {
                 Vector3 spot = new Vector3(Range(random, -edge, edge), 0f, Range(random, -edge, edge));
-                bool inside = Mathf.Abs(spot.x) < keepOut.x && Mathf.Abs(spot.z) < keepOut.y;
-                bool onWayIn = Mathf.Abs(spot.x) < 6f || Mathf.Abs(spot.z) < 6f;
-                if (inside || onWayIn || used.Any(other => (other - spot).sqrMagnitude < spacing * spacing)
+                if (!allowed(spot) || used.Any(other => (other - spot).sqrMagnitude < spacing * spacing)
                     || !Physics.Raycast(spot + Vector3.up * 40f, Vector3.down, out RaycastHit hit, 60f, Layers.GroundMask)
-                    || hit.point.y < -0.3f || Physics.CheckSphere(hit.point + Vector3.up, 1.2f, Layers.ObstacleMask))
+                    || hit.point.y < -0.3f || hit.point.y > 2f
+                    || Physics.CheckSphere(hit.point + Vector3.up, 1.2f, Layers.ObstacleMask & ~(1 << Layers.Player)))
                 {
                     continue;
                 }
@@ -281,17 +320,6 @@ namespace Towline.EditorTools
                 placed++;
                 LevelPieces.Place(piece, parent, hit.point, Range(random, 0f, 360f), Range(random, 0.85f, 1.25f) * size);
             }
-        }
-
-        private static Object Lookout(Transform parent, Transform bridge)
-        {
-            GameObject lookout = new GameObject("Lookout") { layer = Layers.Player };
-            lookout.transform.SetParent(parent, false);
-            lookout.transform.position = bridge.TransformPoint(new Vector3(-14f, LevelPieces.DeckHeight + 3f, 12f));
-            BoxCollider area = lookout.AddComponent<BoxCollider>();
-            area.isTrigger = true;
-            area.size = new Vector3(12.5f, 6f, 14f);
-            return lookout.AddComponent<LookoutComponent>();
         }
 
         private static void Sea(Transform area)
@@ -312,12 +340,6 @@ namespace Towline.EditorTools
             Transform group = new GameObject(name).transform;
             group.SetParent(parent, false);
             return group;
-        }
-
-        private static Vector3 OnGround(Vector3 spot)
-        {
-            bool found = Physics.Raycast(spot + Vector3.up * 40f, Vector3.down, out RaycastHit hit, 60f, Layers.GroundMask);
-            return found ? hit.point : spot;
         }
 
         private static float Range(System.Random random, float minimum, float maximum)

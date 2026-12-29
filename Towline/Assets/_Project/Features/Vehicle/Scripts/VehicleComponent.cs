@@ -58,6 +58,14 @@ namespace Towline.Vehicle
             emission.rateOverTime = _vehicle.IsMoving ? 7f + _vehicle.Speed : 3f;
         }
 
+        /// <summary>Puts the unit somewhere else, and makes that its new start.</summary>
+        public void PlaceAt(Vector3 position, float heading)
+        {
+            _startPosition = position;
+            _startHeading = heading;
+            ResetToStart();
+        }
+
         public void ResetToStart()
         {
             Quaternion rotation = Quaternion.Euler(0f, _startHeading, 0f);

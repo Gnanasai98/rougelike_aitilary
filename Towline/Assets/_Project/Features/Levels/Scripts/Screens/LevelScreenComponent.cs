@@ -9,6 +9,7 @@ namespace Towline.Levels
     {
         private const float FadeSeconds = 0.22f;
         private const float StartScale = 0.86f;
+        private const float LongestStep = 0.05f;
 
         [SerializeField] private LevelState state;
         [Tooltip("Optional card that grows a little as the screen appears.")]
@@ -17,6 +18,8 @@ namespace Towline.Levels
         private LevelFlowService _flow;
         private CanvasGroup _group;
 
+        /// <summary>How long the screen has been open. 0 while it is closed.</summary>
+        public float SecondsShown { get; private set; }
         private bool IsShown => _flow.State == state;
 
         private void Start()
@@ -28,6 +31,8 @@ namespace Towline.Levels
 
         private void Update()
         {
+            // A long hitch while a level is put in place would swallow the entrance.
+            SecondsShown = IsShown ? SecondsShown + Mathf.Min(Time.unscaledDeltaTime, LongestStep) : 0f;
             float target = IsShown ? 1f : 0f;
             if (!Mathf.Approximately(_group.alpha, target) || _group.interactable != IsShown)
             {
@@ -42,7 +47,7 @@ namespace Towline.Levels
             _group.blocksRaycasts = IsShown;
             if (card != null)
             {
-                card.localScale = Vector3.one * Mathf.Lerp(StartScale, 1f, 1f - (1f - alpha) * (1f - alpha));
+                card.localScale = Vector3.one * Mathf.LerpUnclamped(StartScale, 1f, Ease.OutBack(alpha));
             }
         }
     }

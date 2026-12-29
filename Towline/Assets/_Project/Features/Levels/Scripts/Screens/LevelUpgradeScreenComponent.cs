@@ -10,6 +10,8 @@ namespace Towline.Levels
     /// <summary>Three groups of upgrades, one tab each: armour, gun and speed.</summary>
     public sealed class LevelUpgradeScreenComponent : MonoBehaviour
     {
+        private const float CardDelay = 0.2f;
+
         private static readonly string[] Explanations =
         {
             "ARMOUR: stay alive for longer", "GUN: destroy enemies faster", "SPEED: move, plant and aim faster"
@@ -58,6 +60,7 @@ namespace Towline.Levels
                 if (state == LevelState.Upgrades)
                 {
                     Show();
+                    Appear();
                 }
             };
             Show();
@@ -67,6 +70,16 @@ namespace Towline.Levels
         {
             Group = group;
             Show();
+            Appear();
+        }
+
+        /// <summary>The cards come in one after another.</summary>
+        private void Appear()
+        {
+            for (int i = 0; i < cards.Length; i++)
+            {
+                cards[i].Appear(i * CardDelay);
+            }
         }
 
         private void Buy(LevelUpgradeConfig item)
